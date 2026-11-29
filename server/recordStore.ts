@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameMode, PlayRecord } from '../src/shared/types.js';
 
+import { isBlockedName } from './nameFilter.js';
+
+/** Faster than this over a whole race is not a human typing. */
+export const MAX_RANKED_WPM = 300;
 const MAX_RECORDS = 2000;
 const KEEP_TOP_PER_MODE = 50;
 
@@ -19,6 +23,11 @@ export interface AddRecordInput {
   accuracy: number;
   mistakes: number;
   recordedAt?: number;
+}
+
+// Also applied when reading, so records saved before these rules are hidden too.
+function isListable(r: PlayRecord): boolean {
+  return r.wpm <= MAX_RANKED_WPM && !isBlockedName(r.name);
 }
 
 export class RecordStore {
@@ -107,7 +116,7 @@ export class RecordStore {
   getLeaderboard(mode: GameMode, limit: number = 10): PlayRecord[] {
     const cappedLimit = Math.max(1, Math.min(50, Math.floor(limit)));
     return this.records
-      .filter((r) => r.mode === mode)
+      .filter((r) => r.mode === mode && isListable(r))
       .sort(
         (a, b) =>
           b.wpm - a.wpm ||
@@ -124,8 +133,9 @@ export class RecordStore {
   }
 
   pickBotProfile(mode: GameMode): BotProfile | null {
-    const modePool = this.records.filter((r) => r.mode === mode);
-    const pool = modePool.length > 0 ? modePool : this.records;
+    const listable = this.records.filter(isListable);
+    const modePool = listable.filter((r) => r.mode === mode);
+    const pool = modePool.length > 0 ? modePool : listable;
     if (pool.length === 0) return null;
 
     const chosen = pool[randomInt(pool.length)];

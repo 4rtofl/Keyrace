@@ -191,3 +191,63 @@ export function WpmHelp() {
     </>
   );
 }
+
+export function About() {
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget="about"
+        className="font-pop cursor-pointer text-[13px] text-white/70 underline underline-offset-4 hover:text-white"
+      >
+        このサイトについて
+      </button>
+
+      <div
+        id="about"
+        popover="auto"
+        aria-label="このサイトについて"
+        className="panel popup pop-in w-[min(460px,calc(100%-32px))] p-6"
+      >
+        <dl className="space-y-5 text-[14px] leading-relaxed">
+          <div>
+            <dt className="font-display mb-1 text-[16px]">ランキングに公開される</dt>
+            <dd>
+              完走すると、ニックネーム・速度・正確率・ミス数・日時をサーバーに保存します。本名は入れないでください。不適切な名前や不自然な記録は載せません。
+            </dd>
+          </div>
+          <div>
+            <dt className="font-display mb-1 text-[16px]">このブラウザに残る</dt>
+            <dd>ニックネーム・テーマ・フォントの設定</dd>
+          </div>
+          <div>
+            <dt className="font-display mb-1 text-[16px]">外部への通信</dt>
+            <dd>文字の表示に Google Fonts を読み込みます</dd>
+          </div>
+          <div>
+            <dt className="font-display mb-1 text-[16px]">不具合・記録の削除</dt>
+            <dd>
+              <a
+                href="https://github.com/yu1sh/Keyrace/issues"
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                GitHub Issues
+              </a>
+            </dd>
+          </div>
+        </dl>
+        <button
+          type="button"
+          popoverTarget="about"
+          popoverTargetAction="hide"
+          className="btn mt-6 w-full"
+          style={tint('var(--yellow)')}
+        >
+          OK
+        </button>
+      </div>
+    </>
+  );
+}

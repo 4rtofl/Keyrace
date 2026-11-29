@@ -137,14 +137,15 @@ describe('RoomManager', () => {
 
       recordedManager.createRoom('p1', 'SecretPlayer', 'ja');
       recordedManager.startRace('p1');
-      vi.advanceTimersByTime(3000);
+      // 300 correct keys in 32.1s is 112 WPM
+      vi.advanceTimersByTime(3000 + 32_143);
       recordedManager.updateProgress('p1', {
         progress: 100,
         promptIndex: 4,
         wpm: 112,
         accuracy: 93,
-        correctChars: 150,
-        mistakes: 11
+        correctChars: 300,
+        mistakes: 23
       });
 
       const board = store.getLeaderboard('ja', 10);
@@ -181,5 +182,41 @@ describe('RoomManager', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it.each([
+    ['finished faster than a human can type', 1_000, 300, 0],
+    ['claims completion without typing the prompts', 60_000, 10, 0],
+    ['mashed keys', 60_000, 300, 900]
+  ])('does not rank a run that %s', (_label, elapsedMs, correctChars, mistakes) => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'keyrace-rm-'));
+    const store = new RecordStore(path.join(tmpDir, 'records.json'));
+    const recorded = new RoomManager(() => {}, store);
+    recorded.createRoom('p1', 'Host', 'ja');
+    recorded.startRace('p1');
+    vi.advanceTimersByTime(3000 + elapsedMs);
+    recorded.updateProgress('p1', {
+      progress: 100,
+      promptIndex: 9,
+      wpm: 90,
+      accuracy: 100,
+      correctChars,
+      mistakes
+    });
+
+    expect(store.getTotalCount()).toBe(0);
+    recorded.disposeAll();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('hides already saved records with a blocked name or impossible speed', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'keyrace-rm-'));
+    const store = new RecordStore(path.join(tmpDir, 'records.json'));
+    for (const [name, wpm] of [['ok', 80], ['fuck', 90], ['cheat', 350]] as const) {
+      store.addRecord({ name, mode: 'ja', wpm, accuracy: 99, mistakes: 0 });
+    }
+
+    expect(store.getLeaderboard('ja').map((r) => r.name)).toEqual(['ok']);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 });

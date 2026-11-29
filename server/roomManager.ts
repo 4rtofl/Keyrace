@@ -6,7 +6,7 @@ import {
   SECOND_HALF_COUNT
 } from '../src/shared/prompts.js';
 import type { GameMode, PlayerState, RoomSnapshot, ServerMessage } from '../src/shared/types.js';
-import type { RecordStore } from './recordStore.js';
+import { MAX_RANKED_WPM, type RecordStore } from './recordStore.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MIN_PLAYERS = 2;
@@ -17,6 +17,9 @@ const MAX_RACE_MS = 240_000;
 const BOT_TICK_MS = 250;
 const BOT_ONLY_GRACE_MS = 3_000;
 const EMPTY_ROOM_TTL_MS = 30_000;
+const MIN_RANKED_ACCURACY = 50;
+// Alternative romaji spellings can be a little shorter than the prompt's target.
+const MIN_TYPED_RATIO = 0.7;
 
 const DUMMY_BOT_NAMES = [
   'Ghost Alpha',
@@ -76,7 +79,8 @@ export class RoomManager {
   }
 
   private sanitizeName(name: string, fallback: string): string {
-    const trimmed = name.trim().replace(/\s+/g, ' ');
+    // Invisible and direction-override characters can disguise or break a name.
+    const trimmed = name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().replace(/\s+/g, ' ');
     if (!trimmed) return fallback;
     return trimmed.slice(0, 16);
   }
@@ -651,7 +655,21 @@ export class RoomManager {
     const finishedCount = room.players.filter((p) => p.finishedAt !== null).length;
     player.rank = finishedCount;
 
-    if (!player.isBot && this.recordStore) {
+    if (player.isBot) return;
+
+    // The client's numbers are only for the live view; speed comes from our clock.
+    const minutes = Math.max(1 / 60, (now - (room.startedAt ?? now)) / 60_000);
+    const attempts = player.correctChars + player.mistakes;
+    const wpm = Math.round(player.correctChars / 5 / minutes);
+    player.wpm = Math.min(350, wpm);
+    player.accuracy = attempts === 0 ? 100 : Math.round((player.correctChars / attempts) * 100);
+
+    const rankable =
+      wpm <= MAX_RANKED_WPM &&
+      player.accuracy >= MIN_RANKED_ACCURACY &&
+      player.correctChars >= this.minimumTypedChars(room);
+
+    if (rankable && this.recordStore) {
       this.recordStore.addRecord({
         name: player.name,
         mode: room.mode,
@@ -661,6 +679,13 @@ export class RoomManager {
         recordedAt: now
       });
     }
+  }
+
+  private minimumTypedChars(room: InternalRoom): number {
+    const { easy, medium, hard } = room.secondHalfPools;
+    const shortest = Math.min(...[...easy, ...medium, ...hard].map((p) => p.target.length));
+    const firstHalf = room.prompts.reduce((sum, p) => sum + p.target.length, 0);
+    return Math.floor((firstHalf + SECOND_HALF_COUNT * shortest) * MIN_TYPED_RATIO);
   }
 
   private allActiveFinished(room: InternalRoom): boolean {

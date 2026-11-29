@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RotateCw, Zap } from 'lucide-react';
 import type { GameMode, LeaderboardResponse } from '../../shared/types.ts';
 import {
+  About,
   Logo,
   MODE_IDS,
   ModePicker,
@@ -125,6 +126,11 @@ export function LandingView({
           <Logo size={88} />
         </span>
       </h1>
+
+      {/* Phones show no keyboard here, so say it before they join a room. */}
+      <p className="font-pop mx-auto -mt-4 mb-6 hidden w-fit rounded-full border-[3px] border-[var(--line)] bg-[var(--yellow)] px-4 py-1.5 text-[13px] text-[var(--ink)] pointer-coarse:block">
+        キーボードのあるPCで遊んでね
+      </p>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section className="panel space-y-6 p-5 sm:p-7">
@@ -294,6 +300,10 @@ export function LandingView({
           )}
         </section>
       </div>
+
+      <footer className="mt-10 text-center">
+        <About />
+      </footer>
     </main>
   );
 }

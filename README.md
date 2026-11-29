@@ -45,6 +45,14 @@ docker compose up -d --build
 | --- | --- | --- |
 | `PORT` | `8082` | HTTP / WebSocket サーバーの待ち受けポート |
 | `DATA_DIR` | `./data`（Docker 時 `/data`） | ランキングや Ghost ボット用の記録データを保存するディレクトリ |
+| `PUBLIC_URL` | なし | 公開 URL（例 `https://example.com`）。共有カードの画像 URL に使う。Docker Compose では `.env` に書く |
+
+## 公開運用の制限
+
+- 禁止語を含むニックネームは入室できない（`server/nameFilter.ts`）。
+- ランキングには、サーバー時計で計算して 300 WPM 以下・正確率 50% 以上・打鍵数が足りる記録だけを保存する。
+- 上限は接続が全体 500・IP ごと 30、入室操作とランキング取得も IP ごとに制限する。
+- クライアント IP は `CF-Connecting-IP` を使う。Cloudflare Tunnel などの背後で動かし、ポートを直接公開しないこと。
 
 ## CI/CD
 
