@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RomajiEngine } from '../../shared/romaji.ts';
+import { Flag, WifiOff } from 'lucide-react';
 import type {
   GameMode,
   PromptDifficulty,
   PromptItem,
   RoomSnapshot
 } from '../../shared/types.ts';
+import { Avatar, seatColor, tint } from './ui.tsx';
 
 interface RaceViewProps {
   room: RoomSnapshot;
@@ -388,115 +390,133 @@ export function RaceView({ room, playerId, onSendProgress }: RaceViewProps) {
     [room.players]
   );
 
+  const myRank = room.players.find((p) => p.id === playerId)?.rank;
+  const countdown = room.countdownSeconds ?? 3;
+
+  const typedClass = 'text-[var(--text-dim)] opacity-60';
+  const cursorClass =
+    'rounded-[5px] bg-[var(--yellow)] text-[var(--ink)] shadow-[0_0_0_2px_var(--yellow)]';
+
   return (
-    <main className="surface-enter mx-auto max-w-[1040px] px-4 pt-4 pb-8 sm:px-6 sm:pt-5 sm:pb-10">
-      {/* Top: Typing Stage */}
+    <main className="mx-auto max-w-[1040px] px-4 pb-10 sm:px-6">
       <section
-        className={`relative rounded-2xl border bg-[var(--bg-card)] p-5 shadow-[var(--card-shadow)] transition-colors duration-150 sm:p-7 ${
-          flashError ? 'border-[var(--negative)]' : 'border-[var(--border-hairline)]'
+        className={`panel p-5 sm:p-7 ${
+          flashError ? 'shake !border-[var(--red)] !shadow-[0_8px_0_var(--red)]' : ''
         }`}
       >
         {room.phase === 'countdown' ? (
-          <div className="flex min-h-[240px] flex-col items-center justify-center">
-            <span className="text-[14px] text-[var(--text-secondary)]">開始まで</span>
-            <span className="font-mono-tabular mt-2 text-[72px] font-medium leading-none text-[var(--accent)]">
-              {room.countdownSeconds ?? 3}
+          <div className="flex min-h-[330px] flex-col items-center justify-center gap-8">
+            <span
+              key={countdown}
+              className="countdown-pop keycap !h-48 !w-48 !rounded-[40px] !border-b-[20px] text-[110px]"
+              style={tint(['var(--pink)', 'var(--yellow)', 'var(--cyan)'][(countdown - 1) % 3])}
+            >
+              {countdown}
             </span>
-            <span className="mt-4 text-[14px] text-[var(--text-muted)]">
-              半角英数入力（IME オフ）で待機してください
+            <span className="font-pop rounded-full border-[3px] border-[var(--line)] bg-white px-4 py-1 text-[15px] text-[var(--ink)]">
+              半角英数にしてね
             </span>
           </div>
         ) : finishedLocal ? (
-          <div className="flex min-h-[240px] flex-col items-center justify-center text-center">
-            <span className="text-[22px] font-medium text-[var(--positive)]">
-              全問入力完了
+          <div className="flex min-h-[330px] flex-col items-center justify-center gap-4">
+            <span className="countdown-pop font-display -rotate-3 text-[64px] text-[var(--text)] sm:text-[88px]">
+              ゴール！
             </span>
-            <p className="mt-2 text-[15px] text-[var(--text-secondary)]">
-              他のプレイヤーの完走を待っています
-            </p>
+            {myRank != null && (
+              <span className="pop-in keycap !h-16 px-5 text-[28px]" style={tint('var(--yellow)')}>
+                {myRank}位
+              </span>
+            )}
           </div>
         ) : currentPrompt ? (
-          <div>
-            <div className="flex items-center justify-between text-[13px] text-[var(--text-muted)]">
-              <span className="font-mono-tabular">
-                問題 {promptIndex + 1} / {totalPrompts}
+          <div className="flex min-h-[330px] flex-col">
+            <div className="flex items-center gap-4">
+              <div
+                className="flex flex-1 gap-1.5"
+                role="progressbar"
+                aria-label="問題"
+                aria-valuemin={1}
+                aria-valuemax={totalPrompts}
+                aria-valuenow={promptIndex + 1}
+              >
+                {Array.from({ length: totalPrompts }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-4 flex-1 rounded-full border-[3px] border-[var(--line)] ${
+                      i < promptIndex
+                        ? 'bg-[var(--green)]'
+                        : i === promptIndex
+                          ? 'bg-[var(--yellow)]'
+                          : 'bg-[var(--well)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-display w-[92px] text-right text-[24px]">
+                {elapsedSec}
+                <span className="text-[13px] text-[var(--text-dim)]">s</span>
               </span>
-              <span className="font-mono-tabular">経過 {elapsedSec}s</span>
             </div>
 
-            {room.mode === 'ja' ? (
-              <div className="mt-4">
-                <p className="font-prompt-display break-words text-[28px] font-medium leading-[1.65] text-[var(--text-primary)] sm:text-[34px]">
-                  {renderRubyText(currentPrompt.display, currentPrompt.ruby)}
-                </p>
-                <div className="font-typing mt-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-deepest)] px-5 py-4 text-[24px] leading-relaxed tracking-wide break-all sm:text-[28px]">
-                  <span className="text-[var(--text-muted)]">{romajiTyped}</span>
-                  {romajiGuide.length > 0 && (
+            <div className="flex flex-1 flex-col justify-center py-5">
+              {room.mode === 'ja' ? (
+                <>
+                  <p className="font-typing break-words text-center text-[30px] font-bold leading-[1.7] sm:text-[40px]">
+                    {renderRubyText(currentPrompt.display, currentPrompt.ruby)}
+                  </p>
+                  <div className="font-typing mt-3 rounded-[20px] border-[3px] border-[var(--line)] bg-[var(--well)] px-5 py-4 text-center text-[24px] leading-relaxed tracking-wide break-all sm:text-[28px]">
+                    <span className={typedClass}>{romajiTyped}</span>
+                    {romajiGuide.length > 0 && (
+                      <>
+                        <span className={cursorClass}>{romajiGuide[0]}</span>
+                        <span>{romajiGuide.slice(1)}</span>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div
+                  className={`font-typing rounded-[20px] border-[3px] border-[var(--line)] bg-[var(--well)] px-6 py-7 text-[26px] leading-[1.8] sm:text-[32px] ${
+                    room.mode === 'en' ? '[overflow-wrap:anywhere]' : 'break-all'
+                  }`}
+                >
+                  <span className={typedClass}>{currentPrompt.target.slice(0, plainCursor)}</span>
+                  {plainCursor < currentPrompt.target.length && (
                     <>
-                      <span className="border-b-2 border-[var(--accent)] text-[var(--text-primary)]">
-                        {romajiGuide[0]}
+                      <span className={cursorClass}>
+                        {currentPrompt.target[plainCursor] === ' '
+                          ? '\u00a0'
+                          : currentPrompt.target[plainCursor]}
                       </span>
-                      <span className="text-[var(--text-primary)]">
-                        {romajiGuide.slice(1)}
-                      </span>
+                      <span>{currentPrompt.target.slice(plainCursor + 1)}</span>
                     </>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div
-                className={`font-typing mt-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-deepest)] px-5 py-5 text-[24px] leading-relaxed sm:text-[28px] ${
-                  room.mode === 'en' ? '[overflow-wrap:anywhere]' : 'break-all'
-                }`}
-              >
-                <span className="text-[var(--text-muted)]">
-                  {currentPrompt.target.slice(0, plainCursor)}
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="flex items-end gap-5">
+                <span className="font-display text-[52px] leading-none">
+                  {localWpm}
+                  <span className="ml-1 text-[14px] text-[var(--text-dim)]">WPM</span>
                 </span>
-                {plainCursor < currentPrompt.target.length && (
-                  <>
-                    <span className="border-b-2 border-[var(--accent)] text-[var(--text-primary)]">
-                      {currentPrompt.target[plainCursor] === ' '
-                        ? '\u00a0'
-                        : currentPrompt.target[plainCursor]}
-                    </span>
-                    <span className="text-[var(--text-primary)]">
-                      {currentPrompt.target.slice(plainCursor + 1)}
-                    </span>
-                  </>
-                )}
-              </div>
-            )}
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-hairline)] pt-4">
-              <div className="flex items-center gap-6">
-                <div>
-                  <span className="block text-[12px] text-[var(--text-muted)]">速度</span>
-                  <span className="font-mono-tabular text-[26px] font-medium text-[var(--text-primary)]">
-                    {localWpm}
-                    <span className="ml-1 text-[13px] text-[var(--text-muted)]">WPM</span>
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[12px] text-[var(--text-muted)]">正確率</span>
-                  <span className="font-mono-tabular text-[26px] font-medium text-[var(--text-primary)]">
-                    {localAcc}
-                    <span className="ml-0.5 text-[13px] text-[var(--text-muted)]">%</span>
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[12px] text-[var(--text-muted)]">ミス</span>
-                  <span className="font-mono-tabular text-[26px] font-medium text-[var(--text-primary)]">
-                    {mistakes}
-                  </span>
-                </div>
+                <span className="font-display text-[26px] leading-none">
+                  {localAcc}
+                  <span className="text-[14px] text-[var(--text-dim)]">%</span>
+                </span>
+                <span className="font-display text-[26px] leading-none text-[var(--red)]">
+                  {mistakes}
+                  <span className="ml-1 text-[14px]">ミス</span>
+                </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="mr-1 text-[12px] text-[var(--text-muted)]">打鍵履歴</span>
+              <div className="flex h-11 items-center gap-1.5" aria-hidden="true">
                 {keyHistory.map((item) => (
                   <span
                     key={item.id}
-                    className={`keycap ${item.ok ? 'keycap-hit' : 'keycap-error'}`}
+                    className="keycap pop-in"
+                    style={tint(item.ok ? 'var(--green)' : 'var(--red)')}
                   >
                     {item.key}
                   </span>
@@ -507,86 +527,75 @@ export function RaceView({ room, playerId, onSendProgress }: RaceViewProps) {
         ) : null}
       </section>
 
-      {/* Bottom: Progress Track (all players fade out once anyone reaches 50%) */}
-      <section className="mt-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-4 shadow-[var(--card-shadow)] sm:p-5">
-        <div className="mb-3 flex items-center justify-between text-[12px] text-[var(--text-muted)]">
-          <span>
-            {progressHidden
-              ? '残り半分を切ったため進捗は非表示（結果画面で公開）'
-              : 'リアルタイム順位トラック'}
-          </span>
-          <span className="font-mono-tabular">
-            {sortedPlayers.length} / {room.maxPlayers}
-          </span>
-        </div>
-
-        <div
-          className={
-            sortedPlayers.length > 4
-              ? 'grid grid-cols-1 gap-2.5 md:grid-cols-2'
-              : 'space-y-2.5'
-          }
-        >
-          {sortedPlayers.map((p) => {
-            const isSelf = p.id === playerId;
-            const fadeOut = progressHidden;
-            return (
-              <div
-                key={p.id}
-                aria-hidden={fadeOut}
-                className={`rounded-xl border bg-[var(--bg-page)] px-3.5 py-2.5 transition-opacity duration-700 ${
-                  isSelf
-                    ? 'border-[var(--accent-border)]'
-                    : 'border-[var(--border-hairline)]'
-                } ${fadeOut ? 'pointer-events-none opacity-0 select-none' : 'opacity-100'}`}
+      {/* Race track. Everyone's position is hidden once anyone reaches 50%. */}
+      <section
+        className={`panel mt-7 grid gap-x-5 gap-y-3 p-4 sm:p-5 ${
+          sortedPlayers.length > 4 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+        }`}
+      >
+        {sortedPlayers.map((p) => {
+          const isSelf = p.id === playerId;
+          const offline = !p.connected && !p.isBot;
+          return (
+            <div
+              key={p.id}
+              className={`flex items-center gap-3 ${offline ? 'opacity-50 grayscale' : ''}`}
+            >
+              <span
+                className={`font-pop flex w-[96px] shrink-0 items-center gap-1 text-[12px] sm:w-[120px] ${
+                  isSelf ? 'rounded-full bg-[var(--yellow)] px-2 py-1 text-[var(--ink)]' : 'px-2'
+                }`}
               >
-                <div className="flex items-center justify-between text-[13px]">
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono-tabular text-[12px] text-[var(--text-muted)]">
-                      0{p.seat + 1}
-                    </span>
-                    <span
-                      className={
-                        isSelf
-                          ? 'font-medium text-[var(--text-primary)]'
-                          : 'text-[var(--text-secondary)]'
-                      }
+                {offline && <WifiOff className="h-3.5 w-3.5 shrink-0" aria-label="切断" />}
+                <span className="truncate">{p.name}</span>
+              </span>
+
+              <div className="relative h-11 min-w-0 flex-1 overflow-hidden rounded-full border-[3px] border-[var(--line)] bg-[var(--well)]">
+                <div className="checkered absolute inset-y-0 right-0 w-6" />
+                <div
+                  aria-hidden={progressHidden}
+                  className={`absolute inset-0 transition-opacity duration-700 ${
+                    progressHidden ? 'opacity-0' : ''
+                  }`}
+                >
+                  <div className="absolute inset-y-0 right-10 left-1">
+                    <div
+                      className="absolute inset-y-2 left-0 rounded-full transition-[width] duration-150 ease-out"
+                      style={{ width: `${p.progress}%`, backgroundColor: seatColor(p.seat) }}
+                    />
+                    <div
+                      className="absolute top-0.5 transition-[left] duration-150 ease-out"
+                      style={{ left: `${p.progress}%` }}
                     >
-                      {p.name}
-                    </span>
-                    {!p.connected && !p.isBot && (
-                      <span className="text-[11px] text-[var(--text-muted)]">切断</span>
-                    )}
-                    {p.rank !== null && (
-                      <span className="font-mono-tabular text-[12px] font-medium text-[var(--positive)]">
-                        #{p.rank} 完走
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="font-mono-tabular flex items-center gap-4 text-[12px]">
-                    <span className="text-[var(--text-primary)]">{p.wpm} WPM</span>
-                    <span className="hidden text-[var(--text-muted)] sm:inline">
-                      {p.accuracy}%
-                    </span>
-                    <span className="w-10 text-right text-[var(--text-secondary)]">
-                      {p.progress}%
-                    </span>
+                      <Avatar player={p} size={34} />
+                    </div>
                   </div>
                 </div>
-
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--bg-deepest)]">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-150 ease-out ${
-                      isSelf ? 'bg-[var(--accent)]' : 'bg-[var(--track-other)]'
-                    }`}
-                    style={{ width: `${p.progress}%` }}
-                  />
-                </div>
+                {progressHidden && (
+                  <div className="fog font-display absolute inset-0 flex items-center justify-center text-[18px] tracking-[0.5em] text-[var(--text)]">
+                    ???
+                  </div>
+                )}
               </div>
-            );
-          })}
-        </div>
+
+              <span className="font-display flex w-[74px] shrink-0 items-center justify-end gap-1 text-[18px]">
+                {progressHidden ? (
+                  <span className="text-[var(--text-dim)]">??</span>
+                ) : p.rank !== null ? (
+                  <>
+                    <Flag className="h-4 w-4" fill="currentColor" />
+                    {p.rank}位
+                  </>
+                ) : (
+                  <>
+                    {p.wpm}
+                    <span className="text-[10px] text-[var(--text-dim)]">WPM</span>
+                  </>
+                )}
+              </span>
+            </div>
+          );
+        })}
       </section>
     </main>
   );

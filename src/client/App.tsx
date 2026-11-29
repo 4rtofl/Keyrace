@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { LobbyView } from './components/LobbyView.tsx';
@@ -20,7 +20,6 @@ export function App() {
     quickMatch,
     toggleReady,
     setMode,
-    setBotCount,
     addBot,
     removeBot,
     startRace,
@@ -63,7 +62,7 @@ export function App() {
   }, [room]);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="min-h-screen">
       <Header
         room={room}
         prefs={prefs}
@@ -71,25 +70,6 @@ export function App() {
         onChangeFont={setFontId}
         onLeaveRoom={leaveRoom}
       />
-
-      {error && (
-        <div className="mx-auto mt-4 max-w-[960px] px-4 sm:px-6">
-          <div className="flex items-center justify-between rounded-xl border border-[var(--error-border)] bg-[var(--bg-card)] px-4 py-3 text-[13px] text-[var(--error-text)]">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="h-4 w-4 text-[var(--negative)]" strokeWidth={1.5} />
-              <span>{error.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={clearError}
-              className="text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)]"
-              aria-label="閉じる"
-            >
-              <X className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-          </div>
-        </div>
-      )}
 
       {!room || !playerId ? (
         <LandingView
@@ -105,7 +85,6 @@ export function App() {
           playerId={playerId}
           onToggleReady={toggleReady}
           onSetMode={setMode}
-          onSetBotCount={setBotCount}
           onAddBot={addBot}
           onRemoveBot={removeBot}
           onStartRace={startRace}
@@ -122,6 +101,23 @@ export function App() {
           playerId={playerId}
           onRematch={rematch}
         />
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="pop-in fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[calc(100%-32px)] items-center gap-4 rounded-full border-[3px] border-[var(--line)] bg-[var(--red)] py-2 pr-2 pl-6 text-[var(--ink)] shadow-[0_6px_0_var(--line)]"
+        >
+          <span className="font-pop text-[15px]">{error.message}</span>
+          <button
+            type="button"
+            onClick={clearError}
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[3px] border-[var(--line)] bg-white"
+            aria-label="閉じる"
+          >
+            <X className="h-4 w-4" strokeWidth={3.5} />
+          </button>
+        </div>
       )}
     </div>
   );

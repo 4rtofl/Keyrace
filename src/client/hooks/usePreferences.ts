@@ -15,12 +15,12 @@ export interface UserPreferences {
 }
 
 export const FONT_OPTIONS: Array<{ id: FontId; label: string }> = [
-  { id: 'mplus-code', label: 'M PLUS 1 Code（等幅）' },
-  { id: 'biz-ud', label: 'BIZ UDGothic（UDゴシック）' },
-  { id: 'zen-kaku', label: 'Zen Kaku Gothic New' },
-  { id: 'mplus-rounded', label: 'M PLUS Rounded 1c（丸ゴシック）' },
-  { id: 'noto-serif', label: 'Noto Serif JP（明朝）' },
-  { id: 'dotgothic', label: 'DotGothic16（ドット）' }
+  { id: 'mplus-code', label: '等幅' },
+  { id: 'biz-ud', label: 'UDゴシック' },
+  { id: 'zen-kaku', label: '角ゴシック' },
+  { id: 'mplus-rounded', label: '丸ゴシック' },
+  { id: 'noto-serif', label: '明朝' },
+  { id: 'dotgothic', label: 'ドット' }
 ];
 
 const STORAGE_KEY = 'keyrace_prefs_v1';
