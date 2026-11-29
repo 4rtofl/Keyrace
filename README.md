@@ -51,4 +51,14 @@ docker compose up -d --build
 GitHub Actions による自動検証・公開ワークフローを同梱している。
 
 - [ci.yml](.github/workflows/ci.yml): `main` ブランチへの push および Pull Request 時に `tsc --noEmit`、Vitest、本番ビルド、Docker イメージのビルド検証を実行する。
-- [cd.yml](.github/workflows/cd.yml): `main` ブランチへの push、`v*` タグ作成、または手動実行時に GitHub Container Registry（`ghcr.io/yu1sh/keyrace`）へ Docker イメージを公開する。任意でリポジトリの Secrets（`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`、および任意の `DEPLOY_PORT`, `DEPLOY_PATH`）を設定すると、公開後に SSH 経由で `git pull --ff-only && docker compose up -d --build` による自動デプロイも実行される。
+- [cd.yml](.github/workflows/cd.yml): `main` ブランチへの push、`v*` タグ作成、または手動実行時に GitHub Container Registry（`ghcr.io/yu1sh/keyrace`）へ Docker イメージを公開する。
+
+### 本番への自動デプロイ
+
+サーバー側が新しいイメージを取りに行く方式のため、GitHub に SSH 鍵などの Secrets は不要である。このリポジトリを `~/keyrace` に clone したサーバーで、次の行を `crontab -e` に登録する。
+
+```cron
+*/2 * * * * cd $HOME/keyrace && flock -n .git/deploy.lock sh -c 'git pull -q --ff-only && docker compose pull -q && docker compose --progress quiet up -d --no-build' 2>&1 | logger -t keyrace-deploy
+```
+
+`main` への push から数分で反映される。コンテナが入れ替わると進行中のルームは失われる（ランキングは保持される）。失敗は `journalctl -t keyrace-deploy` で確認する。

@@ -6,6 +6,7 @@ x-logging: &default-logging
 
 services:
   keyrace:
+    image: ghcr.io/yu1sh/keyrace:latest
     build: .
     container_name: keyrace-app
     restart: unless-stopped
