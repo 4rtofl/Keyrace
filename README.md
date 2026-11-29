@@ -51,7 +51,7 @@ docker compose up -d --build
 GitHub Actions による自動検証・公開ワークフローを同梱している。
 
 - [ci.yml](.github/workflows/ci.yml): `main` ブランチへの push および Pull Request 時に `tsc --noEmit`、Vitest、本番ビルド、Docker イメージのビルド検証を実行する。
-- [cd.yml](.github/workflows/cd.yml): `main` ブランチへの push、`v*` タグ作成、または手動実行時に GitHub Container Registry（`ghcr.io/yu1sh/keyrace`）へ Docker イメージを公開する。
+- [cd.yml](.github/workflows/cd.yml): `main` ブランチへの push、`v*` タグ作成、または手動実行時に型チェックと Vitest を実行し、成功した場合のみ GitHub Container Registry（`ghcr.io/yu1sh/keyrace`）へ Docker イメージを公開する。
 
 ### 本番への自動デプロイ
 
