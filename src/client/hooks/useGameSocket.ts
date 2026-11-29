@@ -16,6 +16,7 @@ export function useGameSocket() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const backoffRef = useRef(500);
+  const inRoomRef = useRef(false);
   const disposedRef = useRef(false);
 
   const connect = useCallback(() => {
@@ -48,6 +49,7 @@ export function useGameSocket() {
         case 'countdown_tick':
         case 'race_started':
         case 'race_finished':
+          inRoomRef.current = true;
           setRoom(msg.room);
           break;
         case 'error':
@@ -59,6 +61,13 @@ export function useGameSocket() {
     ws.onclose = () => {
       setConnectionState('closed');
       if (disposedRef.current) return;
+      // The server removes a player on disconnect and a reconnect gets a new id,
+      // so the room on screen can no longer be used.
+      if (inRoomRef.current) {
+        inRoomRef.current = false;
+        setRoom(null);
+        setError({ code: 'CONNECTION_LOST', message: '接続が切れたので退出しました' });
+      }
       const delay = backoffRef.current;
       backoffRef.current = Math.min(8000, delay * 2);
       reconnectTimerRef.current = window.setTimeout(connect, delay);
@@ -128,6 +137,7 @@ export function useGameSocket() {
   const rematch = useCallback(() => send({ type: 'rematch' }), [send]);
   const leaveRoom = useCallback(() => {
     send({ type: 'leave_room' });
+    inRoomRef.current = false;
     setRoom(null);
   }, [send]);
 
