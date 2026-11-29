@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-deepest: #0f0f10;
+  --bg-page: #141415;
+  --bg-card: #19191b;
+  --bg-raised: #232325;
+  --bg-hover: #2c2c2f;
+  --border-hairline: rgba(237, 237, 237, 0.08);
+  --border-strong: rgba(237, 237, 237, 0.14);
+  --text-primary: #ededed;
+  --text-secondary: #a1a1a6;
+  --text-muted: #85858b;
+  --accent: #e8a33a;
+  --accent-hover: #f0b14d;
+  --accent-ink: #141415;
+  --accent-border: rgba(232, 163, 58, 0.45);
+  --track-other: #52525b;
+  --positive: #4cc38a;
+  --positive-border: rgba(76, 195, 138, 0.4);
+  --negative: #e5484d;
+  --error-text: #fca5a5;
+  --error-bg: rgba(229, 72, 77, 0.14);
+  --error-border: rgba(229, 72, 77, 0.45);
+  --hit-text: #a7f3d0;
+  --hit-bg: rgba(76, 195, 138, 0.14);
+  --hit-border: rgba(76, 195, 138, 0.45);
+  --keycap-bottom: #0b0b0c;
+  --keycap-highlight: rgba(255, 255, 255, 0.08);
+  --keycap-active-border: #b87c1e;
+  --keycap-active-bottom: #8f5f12;
+  --card-shadow: none;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] {
+  --bg-deepest: #ececef;
+  --bg-page: #fafafa;
+  --bg-card: #ffffff;
+  --bg-raised: #f4f4f5;
+  --bg-hover: #e4e4e7;
+  --border-hairline: rgba(23, 23, 23, 0.09);
+  --border-strong: rgba(23, 23, 23, 0.16);
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --text-muted: #737373;
+  --accent: #c97d14;
+  --accent-hover: #b46c0d;
+  --accent-ink: #ffffff;
+  --accent-border: rgba(201, 125, 20, 0.5);
+  --track-other: #a1a1aa;
+  --positive: #16a34a;
+  --positive-border: rgba(22, 163, 74, 0.4);
+  --negative: #dc2626;
+  --error-text: #b91c1c;
+  --error-bg: rgba(220, 38, 38, 0.1);
+  --error-border: rgba(220, 38, 38, 0.45);
+  --hit-text: #15803d;
+  --hit-bg: rgba(22, 163, 74, 0.12);
+  --hit-border: rgba(22, 163, 74, 0.45);
+  --keycap-bottom: #d4d4d8;
+  --keycap-highlight: rgba(255, 255, 255, 0.8);
+  --keycap-active-border: #9a5d0a;
+  --keycap-active-bottom: #7c4906;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+:root,
+[data-font="mplus-code"] {
+  --font-ui: "M PLUS 1 Code", "Noto Sans JP", system-ui, sans-serif;
+  --font-typing: "M PLUS 1 Code", ui-monospace, monospace;
+  --font-display-prompt: "M PLUS 1 Code", "Noto Sans JP", sans-serif;
+}
+
+[data-font="biz-ud"] {
+  --font-ui: "BIZ UDGothic", "Noto Sans JP", system-ui, sans-serif;
+  --font-typing: "BIZ UDGothic", ui-monospace, monospace;
+  --font-display-prompt: "BIZ UDGothic", sans-serif;
+}
+
+[data-font="zen-kaku"] {
+  --font-ui: "Zen Kaku Gothic New", "Noto Sans JP", system-ui, sans-serif;
+  --font-typing: "Zen Kaku Gothic New", sans-serif;
+  --font-display-prompt: "Zen Kaku Gothic New", sans-serif;
+}
+
+[data-font="mplus-rounded"] {
+  --font-ui: "M PLUS Rounded 1c", "Noto Sans JP", system-ui, sans-serif;
+  --font-typing: "M PLUS Rounded 1c", sans-serif;
+  --font-display-prompt: "M PLUS Rounded 1c", sans-serif;
+}
+
+[data-font="noto-serif"] {
+  --font-ui: "Noto Serif JP", Georgia, serif;
+  --font-typing: "Noto Serif JP", Georgia, serif;
+  --font-display-prompt: "Noto Serif JP", Georgia, serif;
+}
+
+[data-font="dotgothic"] {
+  --font-ui: "DotGothic16", "M PLUS 1 Code", monospace;
+  --font-typing: "DotGothic16", "M PLUS 1 Code", monospace;
+  --font-display-prompt: "DotGothic16", monospace;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-feature-settings: "cv02", "cv03", "cv04";
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-typing {
+  font-family: var(--font-typing);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-prompt-display {
+  font-family: var(--font-display-prompt);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+ruby {
+  ruby-position: over;
+}
+
+rt {
+  font-size: 0.44em;
+  font-weight: 400;
+  color: var(--text-muted);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+
+/* Signature tactile mechanical keycap */
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 3px;
+  border-bottom-color: var(--keycap-bottom);
+  box-shadow: inset 0 1px 0 var(--keycap-highlight);
+  font-family: var(--font-typing);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-primary);
+  transition: transform 120ms var(--ease-out), border-color 120ms var(--ease-out), background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.keycap-active {
+  background-color: var(--accent);
+  border-color: var(--keycap-active-border);
+  border-bottom-color: var(--keycap-active-bottom);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.keycap-error {
+  background-color: var(--error-bg);
+  border-color: var(--negative);
+  border-bottom-color: var(--negative);
+  color: var(--error-text);
+}
+
+.keycap-hit {
+  background-color: var(--hit-bg);
+  border-color: var(--hit-border);
+  border-bottom-color: var(--hit-border);
+  color: var(--hit-text);
+}
+
+.surface-enter {
+  animation: surface-rise 320ms var(--ease-out) both;
+}
+
+@keyframes surface-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

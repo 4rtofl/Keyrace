@@ -1,0 +1,185 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RecordStore } from '../server/recordStore.js';
+import { RoomManager } from '../server/roomManager.js';
+import type { ServerMessage } from '../src/shared/types.js';
+
+describe('RoomManager', () => {
+  let messages: Array<{ playerId: string; msg: ServerMessage }>;
+  let manager: RoomManager;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    messages = [];
+    manager = new RoomManager((playerId, msg) => {
+      messages.push({ playerId, msg });
+    });
+  });
+
+  afterEach(() => {
+    manager.disposeAll();
+    vi.useRealTimers();
+  });
+
+  it('creates a room with configurable maxPlayers up to 8 and rejects overflow with ROOM_FULL', () => {
+    const room = manager.createRoom('p1', 'Alice', 'ja', 4);
+    expect(room.players).toHaveLength(1);
+    expect(room.maxPlayers).toBe(4);
+    expect(room.players[0].isHost).toBe(true);
+
+    expect(manager.joinRoom('p2', room.code, 'Bob')?.players).toHaveLength(2);
+    expect(manager.joinRoom('p3', room.code, 'Carol')?.players).toHaveLength(3);
+    expect(manager.joinRoom('p4', room.code, 'Dave')?.players).toHaveLength(4);
+
+    const fifth = manager.joinRoom('p5', room.code, 'Eve');
+    expect(fifth).toBeNull();
+    const err = messages.findLast((m) => m.playerId === 'p5')?.msg;
+    expect(err).toEqual({
+      type: 'error',
+      code: 'ROOM_FULL',
+      message: 'このルームは満室（4人）です'
+    });
+
+    // Expanding to 8 allows up to 8 players and rejects the 9th
+    manager.setMaxPlayers('p1', 8);
+    expect(manager.getRoomByPlayer('p1')?.maxPlayers).toBe(8);
+    for (let i = 5; i <= 8; i++) {
+      expect(manager.joinRoom(`p${i}`, room.code, `P${i}`)?.players).toHaveLength(i);
+    }
+    const ninth = manager.joinRoom('p9', room.code, 'P9');
+    expect(ninth).toBeNull();
+  });
+
+  it('allows host to set bot count dynamically within room capacity', () => {
+    const room = manager.createRoom('p1', 'Host', 'ja', 6);
+    manager.setBotCount('p1', 4);
+    const withBots = manager.getRoomByPlayer('p1');
+    expect(withBots?.players).toHaveLength(5);
+    const botNames = withBots?.players.filter((p) => p.isBot).map((p) => p.name);
+    expect(new Set(botNames).size).toBe(4);
+
+    // Shrinking maxPlayers trims excess bots safely
+    manager.setMaxPlayers('p1', 3);
+    const shrunk = manager.getRoomByPlayer('p1');
+    expect(shrunk?.maxPlayers).toBe(3);
+    expect(shrunk?.players).toHaveLength(3);
+
+    manager.setBotCount('p1', 0);
+    expect(manager.getRoomByPlayer('p1')?.players).toHaveLength(1);
+  });
+
+  it('assigns プレイヤー1, プレイヤー2 sequentially when nicknames are empty', () => {
+    const room = manager.createRoom('p1', '   ', 'ja');
+    expect(room.players[0].name).toBe('プレイヤー1');
+
+    const joined2 = manager.joinRoom('p2', room.code, '');
+    expect(joined2?.players[1].name).toBe('プレイヤー2');
+
+    const joined3 = manager.joinRoom('p3', room.code, '  ');
+    expect(joined3?.players[2].name).toBe('プレイヤー3');
+  });
+
+  it('adds bots, runs countdown, finishes race, and supports rematch', () => {
+    const room = manager.createRoom('p1', 'Host', 'en');
+    manager.addBot('p1');
+    expect(manager.getRoomByPlayer('p1')?.players).toHaveLength(2);
+
+    manager.startRace('p1');
+    expect(manager.getRoomByPlayer('p1')?.phase).toBe('countdown');
+
+    vi.advanceTimersByTime(3000);
+    expect(manager.getRoomByPlayer('p1')?.phase).toBe('racing');
+
+    manager.updateProgress('p1', {
+      progress: 100,
+      promptIndex: 4,
+      wpm: 92,
+      accuracy: 99,
+      correctChars: 180,
+      mistakes: 2
+    });
+
+    // Once the sole human finishes, remaining slow bots are finalized after 3s grace
+    vi.advanceTimersByTime(3_000);
+    const finished = manager.getRoomByPlayer('p1');
+    expect(finished?.phase).toBe('finished');
+    const hostPlayer = finished?.players.find((p) => p.id === 'p1');
+    expect(hostPlayer?.rank).toBe(1);
+    const botPlayer = finished?.players.find((p) => p.isBot);
+    expect(botPlayer?.rank).toBe(2);
+
+    manager.rematch('p1');
+    const reset = manager.getRoomByPlayer('p1');
+    expect(reset?.phase).toBe('lobby');
+    expect(reset?.players.every((p) => p.progress === 0 && p.rank === null)).toBe(true);
+  });
+
+  it('transfers host when the host leaves a lobby', () => {
+    const room = manager.createRoom('p1', 'Host', 'ja');
+    manager.joinRoom('p2', room.code, 'Guest');
+    manager.leaveRoom('p1');
+
+    const updated = manager.getRoomByPlayer('p2');
+    expect(updated?.players).toHaveLength(1);
+    expect(updated?.players[0].id).toBe('p2');
+    expect(updated?.players[0].isHost).toBe(true);
+  });
+
+  it('saves finished human record and spawns bots with dummy names from saved stats', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'keyrace-rm-'));
+    try {
+      const store = new RecordStore(path.join(tmpDir, 'records.json'));
+      const recordedManager = new RoomManager((playerId, msg) => {
+        messages.push({ playerId, msg });
+      }, store);
+
+      recordedManager.createRoom('p1', 'SecretPlayer', 'ja');
+      recordedManager.startRace('p1');
+      vi.advanceTimersByTime(3000);
+      recordedManager.updateProgress('p1', {
+        progress: 100,
+        promptIndex: 4,
+        wpm: 112,
+        accuracy: 93,
+        correctChars: 150,
+        mistakes: 11
+      });
+
+      const board = store.getLeaderboard('ja', 10);
+      expect(board).toHaveLength(1);
+      expect(board[0].name).toBe('SecretPlayer');
+      expect(board[0].wpm).toBe(112);
+      expect(board[0].accuracy).toBe(93);
+
+      recordedManager.rematch('p1');
+      recordedManager.addBot('p1');
+      const room = recordedManager.getRoomByPlayer('p1');
+      const bot = room?.players.find((p) => p.isBot);
+      expect(bot).toBeDefined();
+      expect(bot?.name).toBe('Ghost Alpha');
+      expect(bot?.name).not.toContain('SecretPlayer');
+      expect(bot?.botWpm).toBe(112);
+      expect(bot?.botAccuracy).toBe(93);
+
+      // Run a race with the record-based bot and verify accuracy matches correctChars / attempts
+      recordedManager.startRace('p1');
+      vi.advanceTimersByTime(3000 + 240_000);
+      const finishedBot = recordedManager
+        .getRoomByPlayer('p1')
+        ?.players.find((p) => p.isBot);
+      expect(finishedBot?.finishedAt).not.toBeNull();
+      const expectedAcc = Math.round(
+        (finishedBot!.correctChars / (finishedBot!.correctChars + finishedBot!.mistakes)) * 100
+      );
+      expect(finishedBot?.accuracy).toBe(expectedAcc);
+      expect(finishedBot?.accuracy).toBeGreaterThanOrEqual(92);
+      expect(finishedBot?.accuracy).toBeLessThanOrEqual(94);
+
+      recordedManager.disposeAll();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
