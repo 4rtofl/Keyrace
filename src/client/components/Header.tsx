@@ -9,6 +9,7 @@ interface HeaderProps {
   prefs: UserPreferences;
   onToggleTheme: () => void;
   onChangeFont: (fontId: FontId) => void;
+  onToggleHighlight: () => void;
   onLeaveRoom: () => void;
 }
 
@@ -17,6 +18,7 @@ export function Header({
   prefs,
   onToggleTheme,
   onChangeFont,
+  onToggleHighlight,
   onLeaveRoom
 }: HeaderProps) {
   const [copied, setCopied] = useState(false);
@@ -74,6 +76,25 @@ export function Header({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={onToggleHighlight}
+            // Not focused on click: it is used mid-race, where Space must not press it again.
+            onMouseDown={(e) => e.preventDefault()}
+            className="btn font-typing !min-h-11 w-11 !px-0 text-[17px]"
+            aria-pressed={prefs.highlightNextKey}
+            aria-label="次のキーのハイライト"
+            title={`次のキーのハイライト：${prefs.highlightNextKey ? 'オン' : 'オフ'}`}
+          >
+            <span
+              className={`rounded-[6px] border-2 border-[var(--ink)] px-1.5 ${
+                prefs.highlightNextKey ? 'bg-[var(--yellow)]' : 'border-dashed opacity-60'
+              }`}
+            >
+              a
+            </span>
+          </button>
+
           <button
             type="button"
             popoverTarget="font-picker"

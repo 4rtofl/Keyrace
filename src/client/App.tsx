@@ -28,7 +28,7 @@ export function App() {
     sendProgress
   } = useGameSocket();
 
-  const { prefs, toggleTheme, setFontId } = usePreferences();
+  const { prefs, toggleTheme, setFontId, toggleHighlightNextKey } = usePreferences();
   const wasInRoomRef = useRef(false);
 
   const initialRoomCode = useMemo(() => {
@@ -68,6 +68,7 @@ export function App() {
         prefs={prefs}
         onToggleTheme={toggleTheme}
         onChangeFont={setFontId}
+        onToggleHighlight={toggleHighlightNextKey}
         onLeaveRoom={leaveRoom}
       />
 
@@ -93,6 +94,7 @@ export function App() {
         <RaceView
           room={room}
           playerId={playerId}
+          highlightNextKey={prefs.highlightNextKey}
           onSendProgress={sendProgress}
         />
       ) : (

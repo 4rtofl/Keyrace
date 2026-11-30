@@ -12,6 +12,7 @@ import { Avatar, seatColor, tint } from './ui.tsx';
 interface RaceViewProps {
   room: RoomSnapshot;
   playerId: string;
+  highlightNextKey: boolean;
   onSendProgress: (payload: {
     progress: number;
     promptIndex: number;
@@ -68,7 +69,12 @@ function selectAdaptiveTier(mode: GameMode, wpm: number): PromptDifficulty {
   return 'medium';
 }
 
-export function RaceView({ room, playerId, onSendProgress }: RaceViewProps) {
+export function RaceView({
+  room,
+  playerId,
+  highlightNextKey,
+  onSendProgress
+}: RaceViewProps) {
   const [activePrompts, setActivePrompts] = useState<PromptItem[]>(() => room.prompts);
   const [promptIndex, setPromptIndex] = useState(0);
   const [plainCursor, setPlainCursor] = useState(0);
@@ -394,8 +400,9 @@ export function RaceView({ room, playerId, onSendProgress }: RaceViewProps) {
   const countdown = room.countdownSeconds ?? 3;
 
   const typedClass = 'text-[var(--text-dim)] opacity-60';
-  const cursorClass =
-    'rounded-[5px] bg-[var(--yellow)] text-[var(--ink)] shadow-[0_0_0_2px_var(--yellow)]';
+  const cursorClass = highlightNextKey
+    ? 'rounded-[5px] bg-[var(--yellow)] text-[var(--ink)] shadow-[0_0_0_2px_var(--yellow)]'
+    : '';
 
   return (
     <main className="mx-auto max-w-[1040px] px-4 pb-10 sm:px-6">

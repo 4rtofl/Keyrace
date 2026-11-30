@@ -12,6 +12,7 @@ export type FontId =
 export interface UserPreferences {
   theme: ThemeMode;
   fontId: FontId;
+  highlightNextKey: boolean;
 }
 
 export const FONT_OPTIONS: Array<{ id: FontId; label: string }> = [
@@ -27,7 +28,8 @@ const STORAGE_KEY = 'keyrace_prefs_v1';
 
 const DEFAULT_PREFS: UserPreferences = {
   theme: 'dark',
-  fontId: 'mplus-code'
+  fontId: 'mplus-code',
+  highlightNextKey: false
 };
 
 function loadPreferences(): UserPreferences {
@@ -39,7 +41,7 @@ function loadPreferences(): UserPreferences {
     const validFontIds = new Set<FontId>(FONT_OPTIONS.map((f) => f.id));
     const fontId: FontId =
       parsed.fontId && validFontIds.has(parsed.fontId) ? parsed.fontId : 'mplus-code';
-    return { theme, fontId };
+    return { theme, fontId, highlightNextKey: parsed.highlightNextKey === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -69,9 +71,14 @@ export function usePreferences() {
     setPrefs((prev) => ({ ...prev, fontId }));
   }, []);
 
+  const toggleHighlightNextKey = useCallback(() => {
+    setPrefs((prev) => ({ ...prev, highlightNextKey: !prev.highlightNextKey }));
+  }, []);
+
   return {
     prefs,
     toggleTheme,
-    setFontId
+    setFontId,
+    toggleHighlightNextKey
   };
 }
