@@ -45,7 +45,7 @@ export function ResultView({ room, playerId, onRematch }: ResultViewProps) {
       <Confetti />
 
       {winner && (
-        <div className="countdown-pop flex flex-col items-center pb-8 text-center">
+        <div className="countdown-pop pointer-events-none flex flex-col items-center pb-8 text-center">
           <Crown
             className="h-16 w-16 text-[var(--line)]"
             fill="var(--yellow)"
