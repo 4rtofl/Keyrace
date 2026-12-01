@@ -39,6 +39,17 @@ export function strength(speed: number, reference: number): number {
   return Math.abs(raw - 1) < SAME_PACE ? 1 : raw;
 }
 
+// Shuffles only as far as needed. This runs up to 200 times per player, where shuffling
+// whole tiers with the crypto source took long enough to stall the server.
+function draw<T>(items: readonly T[], count: number): T[] {
+  const copy = [...items];
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(Math.random() * (copy.length - i));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+}
+
 export function pickTail(
   pool: readonly PromptItem[],
   wanted: number,
@@ -66,7 +77,7 @@ export function pickTail(
   // Stops at the first close set; always taking the closest would repeat the same prompts.
   for (let trial = 0; trial < TRIALS && bestError > budget * CLOSE_ENOUGH; trial++) {
     const drawn = (['easy', 'medium', 'hard'] as const).flatMap((d) =>
-      secureShuffle(tier(d)).slice(0, RUNGS[rung].filter((x) => x === d).length)
+      draw(tier(d), RUNGS[rung].filter((x) => x === d).length)
     );
     const error = Math.abs(drawn.reduce((sum, p) => sum + promptLoad(p), 0) - budget);
     if (error < bestError) {
