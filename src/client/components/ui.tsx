@@ -110,14 +110,14 @@ export function Avatar({
   );
 }
 
-export function Logo({ size }: { size: number }) {
+export function Logo({ size, wave = false }: { size: number; wave?: boolean }) {
   return (
     <span className="inline-flex" style={{ gap: size * 0.1 }} role="img" aria-label="Keyrace">
       {Array.from('KEYRACE').map((letter, i) => (
         <span
           key={i}
           aria-hidden="true"
-          className="keycap key-drop"
+          className={`keycap key-drop ${wave ? 'key-wave' : ''}`}
           style={{
             ...tint(`var(--p${[0, 4, 2, 3, 1, 5, 6][i]})`),
             width: size,
@@ -129,7 +129,8 @@ export function Logo({ size }: { size: number }) {
             borderBottomWidth: Math.max(4, size * 0.14),
             fontSize: size * 0.52,
             rotate: `${i % 2 === 0 ? -5 : 4}deg`,
-            animationDelay: `${i * 55}ms`
+            // the second delay starts the wave after the keys have landed
+            animationDelay: `${i * 55}ms, ${900 + i * 110}ms`
           }}
         >
           {letter}

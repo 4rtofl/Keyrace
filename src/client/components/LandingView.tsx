@@ -21,7 +21,7 @@ interface LandingViewProps {
   onQuickMatch: (name: string, mode: GameMode) => void;
 }
 
-const ROTATE_INTERVAL_MS = 5000;
+const ROTATE_INTERVAL_MS = 10_000;
 
 export function LandingView({
   initialRoomCode,
@@ -120,10 +120,10 @@ export function LandingView({
     <main className="mx-auto max-w-[1120px] px-4 pb-12 sm:px-6">
       <h1 className="flex justify-center pb-9">
         <span className="sm:hidden">
-          <Logo size={40} />
+          <Logo size={40} wave />
         </span>
         <span className="hidden sm:inline">
-          <Logo size={88} />
+          <Logo size={88} wave />
         </span>
       </h1>
 
@@ -133,7 +133,7 @@ export function LandingView({
       </p>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section className="panel space-y-6 p-5 sm:p-7">
+        <section className="panel pop-in space-y-6 p-5 sm:p-7">
           <input
             id="player-name"
             type="text"
@@ -231,7 +231,7 @@ export function LandingView({
           )}
         </section>
 
-        <section className="panel p-4 sm:p-5">
+        <section className="panel pop-in p-4 sm:p-5" style={{ animationDelay: '90ms' }}>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
             <div className="flex items-center gap-3">
               <h2 className="font-display text-[24px]">ランキング</h2>
@@ -278,7 +278,12 @@ export function LandingView({
                   >
                     {idx + 1}
                   </span>
-                  <div className="flex min-w-0 flex-1 items-center gap-3 bg-[var(--well)] px-4">
+                  {/* The rank stays put while the rest of the row slides in on each mode change. */}
+                  <div
+                    key={boardMode}
+                    className="row-in flex min-w-0 flex-1 items-center gap-3 bg-[var(--well)] px-4"
+                    style={{ animationDelay: `${idx * 45}ms` }}
+                  >
                     {entry && (
                       <>
                         <span className="font-pop min-w-0 flex-1 truncate text-[16px]">
