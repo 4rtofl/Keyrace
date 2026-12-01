@@ -43,7 +43,8 @@ export function App() {
   const phase = room?.phase;
   const countdownSeconds = room?.countdownSeconds;
   useEffect(() => {
-    setTrack(phase === 'countdown' || phase === 'racing' ? 'race' : 'menu');
+    if (phase === 'finished') setTrack(null);
+    else setTrack(phase === 'countdown' || phase === 'racing' ? 'race' : 'menu');
   }, [phase]);
   useEffect(() => {
     if (phase === 'countdown') playSfx('countdown');

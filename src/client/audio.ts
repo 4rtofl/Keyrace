@@ -114,7 +114,7 @@ let ctx: AudioContext | null = null;
 let bgmBus: GainNode;
 let sfxBus: GainNode;
 let levels = { bgm: 0, sfx: 0 };
-let track: Track = 'menu';
+let track: Track | null = 'menu';
 let source: AudioBufferSourceNode | null = null;
 const loops: Partial<Record<Track, Promise<AudioBuffer>>> = {};
 
@@ -122,6 +122,7 @@ async function startLoop(audio: AudioContext) {
   source?.stop();
   source = null;
   const wanted = track;
+  if (!wanted) return;
   const buffer = await (loops[wanted] ??= renderLoop(SONGS[wanted], audio.sampleRate));
   // The track may have changed, or a later call may have started it, while rendering.
   if (wanted !== track || source) return;
@@ -164,7 +165,7 @@ export function setSoundLevels(bgm: SoundSetting, sfx: SoundSetting) {
   applyLevels();
 }
 
-export function setTrack(next: Track) {
+export function setTrack(next: Track | null) {
   if (next === track) return;
   track = next;
   if (ctx) void startLoop(ctx);
