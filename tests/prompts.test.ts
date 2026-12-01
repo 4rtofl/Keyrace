@@ -57,6 +57,8 @@ describe('Prompt pools, difficulties, ruby & adaptive picker', () => {
         expect(res.accepted).toBe(true);
       }
       expect(engine.isFinished).toBe(true);
+      // Bot pacing and the ranking guard count characters from `target`.
+      expect(item.target).toBe(guide);
     }
   });
 
