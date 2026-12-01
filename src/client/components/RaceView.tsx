@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RomajiEngine } from '../../shared/romaji.ts';
 import { Flag, WifiOff } from 'lucide-react';
-import type {
-  GameMode,
-  PromptDifficulty,
-  PromptItem,
-  RoomSnapshot
-} from '../../shared/types.ts';
+import type { PromptItem, RoomSnapshot } from '../../shared/types.ts';
 import { Avatar, seatColor, tint } from './ui.tsx';
 
 interface RaceViewProps {
@@ -58,24 +53,12 @@ function renderRubyText(display: string, ruby?: string): ReactNode {
   return nodes;
 }
 
-function selectAdaptiveTier(mode: GameMode, wpm: number): PromptDifficulty {
-  if (mode === 'code') {
-    if (wpm >= 60) return 'hard';
-    if (wpm < 35) return 'easy';
-    return 'medium';
-  }
-  if (wpm >= 75) return 'hard';
-  if (wpm < 45) return 'easy';
-  return 'medium';
-}
-
 export function RaceView({
   room,
   playerId,
   highlightNextKey,
   onSendProgress
 }: RaceViewProps) {
-  const [activePrompts, setActivePrompts] = useState<PromptItem[]>(() => room.prompts);
   const [promptIndex, setPromptIndex] = useState(0);
   const [plainCursor, setPlainCursor] = useState(0);
   const [romajiTyped, setRomajiTyped] = useState('');
@@ -94,16 +77,13 @@ export function RaceView({
   const promptIndexRef = useRef(0);
   const plainCursorRef = useRef(0);
   const finishedLocalRef = useRef(false);
-  const activePromptsRef = useRef<PromptItem[]>(room.prompts);
-  const usedPromptIdsRef = useRef<Set<string>>(new Set(room.prompts.map((p) => p.id)));
-  const progressHiddenRef = useRef(false);
 
-  const totalPrompts = Math.max(room.totalPrompts || 6, room.prompts.length);
+  const totalPrompts = room.totalPrompts;
 
   const initPrompt = useCallback(
+    // `prompt` is missing only if the server's deal has not arrived yet.
     (prompt: PromptItem | undefined) => {
-      if (!prompt) return;
-      if (room.mode === 'ja' && prompt.kana) {
+      if (room.mode === 'ja' && prompt?.kana) {
         const eng = new RomajiEngine(prompt.kana);
         engineRef.current = eng;
         setRomajiTyped('');
@@ -120,10 +100,6 @@ export function RaceView({
   // Reset local typing state whenever a new countdown/race starts
   useEffect(() => {
     if (room.phase === 'countdown') {
-      const initial = [...room.prompts];
-      activePromptsRef.current = initial;
-      usedPromptIdsRef.current = new Set(initial.map((p) => p.id));
-      setActivePrompts(initial);
       setPromptIndex(0);
       promptIndexRef.current = 0;
       setPlainCursor(0);
@@ -134,48 +110,22 @@ export function RaceView({
       mistakesRef.current = 0;
       setFinishedLocal(false);
       finishedLocalRef.current = false;
-      progressHiddenRef.current = false;
       setKeyHistory([]);
-      initPrompt(initial[0]);
+      initPrompt(room.prompts[0]);
     }
   }, [room.phase, room.prompts, initPrompt]);
 
   useEffect(() => {
     if (room.phase === 'racing' && !engineRef.current && room.mode === 'ja') {
-      initPrompt(activePromptsRef.current[promptIndexRef.current]);
+      initPrompt(room.prompts[promptIndexRef.current]);
     }
-  }, [room.phase, room.mode, initPrompt]);
+  }, [room.phase, room.mode, room.prompts, initPrompt]);
 
   useEffect(() => {
     if (room.phase !== 'racing') return;
     const timer = window.setInterval(() => setNowTick(Date.now()), 200);
     return () => window.clearInterval(timer);
   }, [room.phase]);
-
-  const pickNextPrompt = useCallback(
-    (currentWpm: number): PromptItem | null => {
-      const tier = selectAdaptiveTier(room.mode, currentWpm);
-      const tierPool = room.secondHalfPools[tier] ?? [];
-      const unusedInTier = tierPool.find((p) => !usedPromptIdsRef.current.has(p.id));
-      if (unusedInTier) {
-        usedPromptIdsRef.current.add(unusedInTier.id);
-        return unusedInTier;
-      }
-
-      const fallbackPools = [
-        ...room.secondHalfPools.medium,
-        ...room.secondHalfPools.easy,
-        ...room.secondHalfPools.hard
-      ];
-      const fallback = fallbackPools.find((p) => !usedPromptIdsRef.current.has(p.id));
-      if (fallback) {
-        usedPromptIdsRef.current.add(fallback.id);
-        return fallback;
-      }
-      return null;
-    },
-    [room.mode, room.secondHalfPools]
-  );
 
   const computeMetrics = useCallback(
     (nextCorrect: number, nextMistakes: number, nextPromptIdx: number, promptRatio: number) => {
@@ -215,7 +165,7 @@ export function RaceView({
       if (finishedLocalRef.current) return;
 
       const idx = promptIndexRef.current;
-      const prompt = activePromptsRef.current[idx];
+      const prompt = room.prompts[idx];
       if (!prompt) return;
 
       let accepted = false;
@@ -265,52 +215,9 @@ export function RaceView({
             });
           } else {
             const metrics = computeMetrics(nextCorrect, mistakesRef.current, nextIdx, 0);
-            const fadeoutActive = progressHiddenRef.current || metrics.progress >= 50;
-            let nextPrompt: PromptItem | undefined;
-
-            if (fadeoutActive) {
-              const drawn = pickNextPrompt(metrics.wpm);
-              if (drawn) {
-                const updated = [...activePromptsRef.current];
-                updated[nextIdx] = drawn;
-                activePromptsRef.current = updated;
-                setActivePrompts(updated);
-                nextPrompt = drawn;
-              }
-            } else {
-              nextPrompt = activePromptsRef.current[nextIdx];
-              if (!nextPrompt) {
-                const easyFallback = room.secondHalfPools.easy.find(
-                  (p) => !usedPromptIdsRef.current.has(p.id)
-                );
-                if (easyFallback) {
-                  usedPromptIdsRef.current.add(easyFallback.id);
-                  const updated = [...activePromptsRef.current];
-                  updated[nextIdx] = easyFallback;
-                  activePromptsRef.current = updated;
-                  setActivePrompts(updated);
-                  nextPrompt = easyFallback;
-                }
-              }
-            }
-
-            if (!nextPrompt) {
-              finishedLocalRef.current = true;
-              setFinishedLocal(true);
-              onSendProgress({
-                progress: 100,
-                promptIndex: totalPrompts - 1,
-                wpm: metrics.wpm,
-                accuracy: metrics.accuracy,
-                correctChars: nextCorrect,
-                mistakes: mistakesRef.current
-              });
-              return;
-            }
-
             promptIndexRef.current = nextIdx;
             setPromptIndex(nextIdx);
-            initPrompt(nextPrompt);
+            initPrompt(room.prompts[nextIdx]);
             onSendProgress({
               progress: metrics.progress,
               promptIndex: nextIdx,
@@ -365,11 +272,11 @@ export function RaceView({
     totalPrompts,
     computeMetrics,
     initPrompt,
-    pickNextPrompt,
+    room.prompts,
     onSendProgress
   ]);
 
-  const currentPrompt = activePrompts[promptIndex];
+  const currentPrompt = room.prompts[promptIndex];
 
   const elapsedSec =
     room.phase === 'racing' && room.startedAt
@@ -384,12 +291,7 @@ export function RaceView({
       ? Math.round(correctChars / 5 / Math.max(1 / 60, (nowTick - room.startedAt) / 60_000))
       : 0;
 
-  const progressHidden =
-    room.phase === 'racing' && room.players.some((p) => p.progress >= 50);
-
-  useEffect(() => {
-    progressHiddenRef.current = progressHidden;
-  }, [progressHidden]);
+  const progressHidden = room.phase === 'racing' && room.positionsHidden;
 
   const sortedPlayers = useMemo(
     () => [...room.players].sort((a, b) => a.seat - b.seat),

@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import {
+  FIRST_HALF_COUNT,
   getPromptPool,
   pickRacePrompts,
-  PROMPTS_PER_RACE,
-  SECOND_HALF_COUNT
+  PROMPTS_PER_RACE
 } from '../src/shared/prompts.js';
-import type { GameMode, PlayerState, RoomSnapshot, ServerMessage } from '../src/shared/types.js';
+import type {
+  GameMode,
+  PlayerState,
+  PromptItem,
+  RoomSnapshot,
+  ServerMessage
+} from '../src/shared/types.js';
+import { pickTail, referenceSpeed, strength } from './catchUp.js';
 import { MAX_RANKED_WPM, type RecordStore } from './recordStore.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -36,14 +43,28 @@ const DEFAULT_BOT_PROFILES = [
   { wpm: 80, accuracy: 99 }
 ];
 
-export interface InternalRoom extends RoomSnapshot {
+/** Characters per millisecond of a bot. */
+function botSpeed(bot: PlayerState): number {
+  return (bot.botWpm ?? 60) / 12_000;
+}
+
+function totalChars(prompts: PromptItem[]): number {
+  return prompts.reduce((sum, p) => sum + p.target.length, 0);
+}
+
+export interface InternalRoom extends Omit<RoomSnapshot, 'positionsHidden'> {
   countdownTimer: NodeJS.Timeout | null;
   botTimer: NodeJS.Timeout | null;
   raceTimeout: NodeJS.Timeout | null;
   botOnlyGraceTimer: NodeJS.Timeout | null;
   cleanupTimer: NodeJS.Timeout | null;
-  totalTargetChars: number;
   recentPromptIds: Record<GameMode, string[]>;
+  /** Each player's last prompts; `prompts` holds the ones everyone shares. */
+  tails: Map<string, PromptItem[]>;
+  /** Set once per race, when the first player completes the opening. */
+  field: { reference: number; measured: Set<string> } | null;
+  /** The latest measured speed of each human, keyed by mode and player. */
+  lastSpeeds: Map<string, number>;
 }
 
 export type MessageSink = (playerId: string, msg: ServerMessage) => void;
@@ -95,26 +116,55 @@ export class RoomManager {
     return `プレイヤー${n}`;
   }
 
-  private toSnapshot(room: InternalRoom): RoomSnapshot {
+  private courseOf(room: InternalRoom, playerId: string): PromptItem[] {
+    return [...room.prompts, ...(room.tails.get(playerId) ?? [])];
+  }
+
+  private toSnapshot(room: InternalRoom, viewerId?: string): RoomSnapshot {
+    const positionsHidden = room.field !== null;
+    // Hidden positions are not sent either, so they cannot be read from the traffic.
+    const masked = positionsHidden && room.phase === 'racing';
     return {
       code: room.code,
       phase: room.phase,
       mode: room.mode,
-      prompts: room.prompts,
-      secondHalfPools: room.secondHalfPools,
+      prompts: viewerId ? this.courseOf(room, viewerId) : room.prompts,
+      positionsHidden,
       totalPrompts: room.totalPrompts,
-      players: room.players.map((p) => ({ ...p })),
+      players: room.players.map((p) =>
+        masked && p.id !== viewerId
+          ? {
+              ...p,
+              progress: 0,
+              promptIndex: 0,
+              wpm: 0,
+              accuracy: 100,
+              correctChars: 0,
+              mistakes: 0,
+              finishedAt: null,
+              rank: null
+            }
+          : { ...p }
+      ),
       countdownSeconds: room.countdownSeconds,
       startedAt: room.startedAt,
       maxPlayers: room.maxPlayers
     };
   }
 
-  private broadcast(room: InternalRoom, msg: ServerMessage): void {
+  private broadcast(
+    room: InternalRoom,
+    type: 'room_state' | 'countdown_tick' | 'race_started' | 'race_finished'
+  ): void {
     for (const player of room.players) {
-      if (!player.isBot && player.connected) {
-        this.sink(player.id, msg);
-      }
+      if (player.isBot || !player.connected) continue;
+      const snapshot = this.toSnapshot(room, player.id);
+      this.sink(
+        player.id,
+        type === 'countdown_tick'
+          ? { type, seconds: room.countdownSeconds ?? 0, room: snapshot }
+          : { type, room: snapshot }
+      );
     }
   }
 
@@ -149,30 +199,77 @@ export class RoomManager {
     }
   }
 
-  private computeTotalTargetChars(room: InternalRoom): number {
-    const baseline = [
-      ...room.prompts,
-      ...room.secondHalfPools.medium.slice(0, SECOND_HALF_COUNT)
-    ];
-    return baseline.reduce((sum, p) => sum + Math.max(1, p.target.length), 0);
+  private remember(room: InternalRoom, mode: GameMode, prompts: PromptItem[]): void {
+    const maxHistory = Math.floor(getPromptPool(mode).length * 0.8);
+    const updated = [...room.recentPromptIds[mode], ...prompts.map((p) => p.id)];
+    room.recentPromptIds[mode] = updated.slice(-maxHistory);
   }
 
   private assignNextPrompts(room: InternalRoom, mode: GameMode): void {
-    const recent = room.recentPromptIds[mode];
-    const { firstHalf, secondHalfPools } = pickRacePrompts(mode, new Set(recent));
-    const maxHistory = Math.floor(getPromptPool(mode).length * 0.8);
-    const drawnIds = [
-      ...firstHalf.map((p) => p.id),
-      ...secondHalfPools.medium.map((p) => p.id)
-    ];
-    const updated = [...recent, ...drawnIds];
-    room.recentPromptIds[mode] =
-      updated.length > maxHistory ? updated.slice(updated.length - maxHistory) : updated;
     room.mode = mode;
-    room.prompts = firstHalf;
-    room.secondHalfPools = secondHalfPools;
+    room.prompts = pickRacePrompts(mode, new Set(room.recentPromptIds[mode]));
     room.totalPrompts = PROMPTS_PER_RACE;
-    room.totalTargetChars = this.computeTotalTargetChars(room);
+    room.tails = new Map();
+    room.field = null;
+    this.remember(room, mode, room.prompts);
+  }
+
+  private tailPool(room: InternalRoom): readonly PromptItem[] {
+    const pool = getPromptPool(room.mode);
+    const recent = new Set(room.recentPromptIds[room.mode]);
+    const fresh = pool.filter((p) => !recent.has(p.id));
+    const varied = (['easy', 'medium', 'hard'] as const).every(
+      (d) => fresh.filter((p) => p.difficulty === d).length >= 10
+    );
+    if (varied) return fresh;
+    const shared = new Set(room.prompts.map((p) => p.id));
+    return pool.filter((p) => !shared.has(p.id));
+  }
+
+  /** A rematch averages in the last race, so one slow opening moves the result less. */
+  private blendSpeed(room: InternalRoom, playerId: string, speed: number): number {
+    const last = room.lastSpeeds.get(`${room.mode}:${playerId}`);
+    return last === undefined ? speed : (speed + last) / 2;
+  }
+
+  private measureField(room: InternalRoom, elapsedMs: number): InternalRoom['field'] {
+    const speeds: number[] = [];
+    const measured = new Set<string>();
+    for (const player of room.players) {
+      if (!player.isBot && !player.connected) continue;
+      // Characters of the prompts, not keystrokes: romaji spellings differ in length.
+      const position = (player.progress * room.totalPrompts) / 100;
+      const chars = this.courseOf(room, player.id).reduce(
+        (sum, p, i) => sum + p.target.length * Math.min(1, Math.max(0, position - i)),
+        0
+      );
+      if (!player.isBot && chars === 0) continue;
+      speeds.push(
+        player.isBot ? botSpeed(player) : this.blendSpeed(room, player.id, chars / elapsedMs)
+      );
+      measured.add(player.id);
+    }
+    return { reference: referenceSpeed(speeds), measured };
+  }
+
+  /** Deals a player's last prompts when they complete the opening. */
+  private assignTail(room: InternalRoom, player: PlayerState, elapsedMs: number): void {
+    if (room.tails.has(player.id)) return;
+    room.field ??= this.measureField(room, elapsedMs);
+
+    const opening = totalChars(room.prompts.slice(0, FIRST_HALF_COUNT)) / elapsedMs;
+    // Someone who had not typed when the field was measured gets the standard course.
+    const wanted = room.field!.measured.has(player.id)
+      ? strength(
+          player.isBot ? botSpeed(player) : this.blendSpeed(room, player.id, opening),
+          room.field!.reference
+        )
+      : 1;
+    if (!player.isBot) room.lastSpeeds.set(`${room.mode}:${player.id}`, opening);
+
+    const tail = pickTail(this.tailPool(room), wanted);
+    room.tails.set(player.id, tail);
+    this.remember(room, room.mode, tail);
   }
 
   private clampMaxPlayers(raw?: number): number {
@@ -252,7 +349,6 @@ export class RoomManager {
       phase: 'lobby',
       mode,
       prompts: [],
-      secondHalfPools: { easy: [], medium: [], hard: [] },
       totalPrompts: PROMPTS_PER_RACE,
       players: [player],
       countdownSeconds: null,
@@ -263,15 +359,17 @@ export class RoomManager {
       raceTimeout: null,
       botOnlyGraceTimer: null,
       cleanupTimer: null,
-      totalTargetChars: 0,
-      recentPromptIds: { ja: [], en: [], code: [] }
+      recentPromptIds: { ja: [], en: [], code: [] },
+      tails: new Map(),
+      field: null,
+      lastSpeeds: new Map()
     };
     this.assignNextPrompts(room, mode);
 
     this.rooms.set(code, room);
     this.playerToRoom.set(playerId, code);
 
-    const snapshot = this.toSnapshot(room);
+    const snapshot = this.toSnapshot(room, playerId);
     this.sink(playerId, { type: 'room_state', room: snapshot });
     return snapshot;
   }
@@ -336,9 +434,8 @@ export class RoomManager {
     room.players.sort((a, b) => a.seat - b.seat);
     this.playerToRoom.set(playerId, code);
 
-    const snapshot = this.toSnapshot(room);
-    this.broadcast(room, { type: 'room_state', room: snapshot });
-    return snapshot;
+    this.broadcast(room, 'room_state');
+    return this.toSnapshot(room, playerId);
   }
 
   quickMatch(playerId: string, name: string, mode: GameMode = 'ja'): RoomSnapshot {
@@ -364,7 +461,7 @@ export class RoomManager {
     if (!player || player.isHost) return;
 
     player.ready = !player.ready;
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   setMode(playerId: string, mode: GameMode): void {
@@ -374,7 +471,7 @@ export class RoomManager {
     if (!player || !player.isHost) return;
 
     this.assignNextPrompts(room, mode);
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   setMaxPlayers(playerId: string, rawMax: number): void {
@@ -398,7 +495,7 @@ export class RoomManager {
     }
 
     this.normalizeSeats(room);
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   setBotCount(playerId: string, rawCount: number): void {
@@ -424,7 +521,7 @@ export class RoomManager {
     }
 
     this.normalizeSeats(room);
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   addBot(playerId: string): void {
@@ -445,7 +542,7 @@ export class RoomManager {
     const seat = this.nextAvailableSeat(room);
     room.players.push(this.createBotPlayer(room, seat));
     room.players.sort((a, b) => a.seat - b.seat);
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   removeBot(playerId: string, botId: string): void {
@@ -458,7 +555,7 @@ export class RoomManager {
     if (idx === -1) return;
 
     room.players.splice(idx, 1);
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   startRace(playerId: string): void {
@@ -490,11 +587,7 @@ export class RoomManager {
       p.rank = null;
     }
 
-    this.broadcast(room, {
-      type: 'countdown_tick',
-      seconds: COUNTDOWN_SECONDS,
-      room: this.toSnapshot(room)
-    });
+    this.broadcast(room, 'countdown_tick');
 
     room.countdownTimer = setInterval(() => {
       if (!this.rooms.has(room.code) || room.phase !== 'countdown') {
@@ -505,11 +598,7 @@ export class RoomManager {
       const nextSec = (room.countdownSeconds ?? 1) - 1;
       if (nextSec > 0) {
         room.countdownSeconds = nextSec;
-        this.broadcast(room, {
-          type: 'countdown_tick',
-          seconds: nextSec,
-          room: this.toSnapshot(room)
-        });
+        this.broadcast(room, 'countdown_tick');
       } else {
         if (room.countdownTimer) {
           clearInterval(room.countdownTimer);
@@ -524,7 +613,7 @@ export class RoomManager {
     room.phase = 'racing';
     room.countdownSeconds = null;
     room.startedAt = Date.now();
-    this.broadcast(room, { type: 'race_started', room: this.toSnapshot(room) });
+    this.broadcast(room, 'race_started');
 
     if (room.players.some((p) => p.isBot)) {
       room.botTimer = setInterval(() => this.tickBots(room), BOT_TICK_MS);
@@ -545,15 +634,25 @@ export class RoomManager {
     for (const bot of room.players) {
       if (!bot.isBot || bot.finishedAt !== null) continue;
       const targetWpm = bot.botWpm ?? 60;
-      const charsPerMs = (targetWpm * 5) / 60_000;
-      const simulatedChars = Math.min(
-        room.totalTargetChars,
-        Math.floor(charsPerMs * elapsedMs)
-      );
-      const nextProgress = Math.min(
-        100,
-        Math.round((simulatedChars / room.totalTargetChars) * 100)
-      );
+      const typed = Math.floor(botSpeed(bot) * elapsedMs);
+      if (typed >= totalChars(room.prompts.slice(0, FIRST_HALF_COUNT))) {
+        this.assignTail(room, bot, elapsedMs);
+      }
+      const course = this.courseOf(room, bot.id);
+      const simulatedChars = Math.min(totalChars(course), typed);
+      let index = 0;
+      let left = simulatedChars;
+      while (index < course.length - 1 && left >= course[index].target.length) {
+        left -= course[index].target.length;
+        index++;
+      }
+      const done = room.tails.has(bot.id) && simulatedChars === totalChars(course);
+      const nextProgress = done
+        ? 100
+        : Math.min(
+            99,
+            Math.floor(((index + left / course[index].target.length) * 100) / room.totalPrompts)
+          );
 
       if (nextProgress !== bot.progress || simulatedChars !== bot.correctChars) {
         const targetAcc = bot.botAccuracy ?? 98;
@@ -567,10 +666,7 @@ export class RoomManager {
         bot.wpm = targetWpm;
         bot.accuracy =
           attempts === 0 ? 100 : Math.round((simulatedChars / attempts) * 100);
-        bot.promptIndex = Math.min(
-          room.totalPrompts - 1,
-          Math.floor((nextProgress / 100) * room.totalPrompts)
-        );
+        bot.promptIndex = index;
         if (nextProgress >= 100) {
           this.markPlayerFinished(room, bot, Date.now());
         }
@@ -582,7 +678,7 @@ export class RoomManager {
       if (this.allActiveFinished(room)) {
         this.finalizeRace(room);
       } else {
-        this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+        this.broadcast(room, 'room_state');
       }
     }
   }
@@ -618,6 +714,10 @@ export class RoomManager {
     player.correctChars = Math.max(player.correctChars, Math.floor(payload.correctChars));
     player.mistakes = Math.max(player.mistakes, Math.floor(payload.mistakes));
 
+    if (player.promptIndex >= FIRST_HALF_COUNT && room.startedAt !== null) {
+      this.assignTail(room, player, Math.max(1, Date.now() - room.startedAt));
+    }
+
     if (clampedProgress >= 100) {
       this.markPlayerFinished(room, player, Date.now());
     }
@@ -626,7 +726,7 @@ export class RoomManager {
       this.finalizeRace(room);
     } else {
       this.scheduleBotOnlyFinishIfNeeded(room);
-      this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+      this.broadcast(room, 'room_state');
     }
   }
 
@@ -667,7 +767,9 @@ export class RoomManager {
     const rankable =
       wpm <= MAX_RANKED_WPM &&
       player.accuracy >= MIN_RANKED_ACCURACY &&
-      player.correctChars >= this.minimumTypedChars(room);
+      room.tails.has(player.id) &&
+      player.correctChars >=
+        Math.floor(totalChars(this.courseOf(room, player.id)) * MIN_TYPED_RATIO);
 
     if (rankable && this.recordStore) {
       this.recordStore.addRecord({
@@ -679,13 +781,6 @@ export class RoomManager {
         recordedAt: now
       });
     }
-  }
-
-  private minimumTypedChars(room: InternalRoom): number {
-    const { easy, medium, hard } = room.secondHalfPools;
-    const shortest = Math.min(...[...easy, ...medium, ...hard].map((p) => p.target.length));
-    const firstHalf = room.prompts.reduce((sum, p) => sum + p.target.length, 0);
-    return Math.floor((firstHalf + SECOND_HALF_COUNT * shortest) * MIN_TYPED_RATIO);
   }
 
   private allActiveFinished(room: InternalRoom): boolean {
@@ -719,7 +814,7 @@ export class RoomManager {
     }
 
     room.phase = 'finished';
-    this.broadcast(room, { type: 'race_finished', room: this.toSnapshot(room) });
+    this.broadcast(room, 'race_finished');
   }
 
   rematch(playerId: string): void {
@@ -747,7 +842,7 @@ export class RoomManager {
       p.ready = p.isHost || p.isBot;
     }
 
-    this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+    this.broadcast(room, 'room_state');
   }
 
   leaveRoom(playerId: string): void {
@@ -802,7 +897,7 @@ export class RoomManager {
       if (room.phase === 'racing') {
         this.scheduleBotOnlyFinishIfNeeded(room);
       }
-      this.broadcast(room, { type: 'room_state', room: this.toSnapshot(room) });
+      this.broadcast(room, 'room_state');
     }
   }
 

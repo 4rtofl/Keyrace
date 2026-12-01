@@ -13,12 +13,6 @@ export interface PromptItem {
   difficulty: PromptDifficulty;
 }
 
-export interface AdaptivePromptPools {
-  easy: PromptItem[];
-  medium: PromptItem[];
-  hard: PromptItem[];
-}
-
 export interface PlayerState {
   id: string;
   name: string;
@@ -43,8 +37,9 @@ export interface RoomSnapshot {
   code: string;
   phase: RoomPhase;
   mode: GameMode;
+  /** The recipient's own course. Its last prompts arrive during the race. */
   prompts: PromptItem[];
-  secondHalfPools: AdaptivePromptPools;
+  positionsHidden: boolean;
   totalPrompts: number;
   players: PlayerState[];
   countdownSeconds: number | null;

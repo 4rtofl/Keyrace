@@ -1,4 +1,4 @@
-import type { AdaptivePromptPools, GameMode, PromptItem } from './types.js';
+import type { GameMode, PromptItem } from './types.js';
 
 const JA_PROMPTS: PromptItem[] = [
   // Easy (35): 短く平易で打ちやすい文
@@ -341,7 +341,6 @@ const CODE_PROMPTS: PromptItem[] = [
 
 export const FIRST_HALF_COUNT = 5;
 export const SECOND_HALF_COUNT = 5;
-export const ADAPTIVE_POOL_SIZE = 10;
 export const PROMPTS_PER_RACE = FIRST_HALF_COUNT + SECOND_HALF_COUNT;
 
 function randomIntBelow(maxExclusive: number): number {
@@ -401,40 +400,14 @@ export function pickPrompts(
   return drawFromPool(pool, targetCount, excludeIds);
 }
 
+/** The prompts everyone shares: the easy opening and one medium after it. */
 export function pickRacePrompts(
   mode: GameMode,
-  excludeIds?: ReadonlySet<string>
-): { firstHalf: PromptItem[]; secondHalfPools: AdaptivePromptPools } {
+  excludeIds: ReadonlySet<string> = new Set()
+): PromptItem[] {
   const pool = getPromptPool(mode);
-  const excluded = new Set(excludeIds ?? []);
-
-  // Before 50% fadeout, only easy prompts are dealt
-  const firstHalf = drawFromPool(
-    pool.filter((p) => p.difficulty === 'easy'),
-    FIRST_HALF_COUNT,
-    excluded
-  );
-  for (const item of firstHalf) excluded.add(item.id);
-
-  // Adaptive pools for once someone hits 50% (6 items each so early triggers never run dry)
-  const easy = drawFromPool(
-    pool.filter((p) => p.difficulty === 'easy'),
-    ADAPTIVE_POOL_SIZE,
-    excluded
-  );
-  const medium = drawFromPool(
-    pool.filter((p) => p.difficulty === 'medium'),
-    ADAPTIVE_POOL_SIZE,
-    excluded
-  );
-  const hard = drawFromPool(
-    pool.filter((p) => p.difficulty === 'hard'),
-    ADAPTIVE_POOL_SIZE,
-    excluded
-  );
-
-  return {
-    firstHalf,
-    secondHalfPools: { easy, medium, hard }
-  };
+  return [
+    ...drawFromPool(pool.filter((p) => p.difficulty === 'easy'), FIRST_HALF_COUNT, excludeIds),
+    ...drawFromPool(pool.filter((p) => p.difficulty === 'medium'), 1, excludeIds)
+  ];
 }

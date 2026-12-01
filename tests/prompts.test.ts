@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADAPTIVE_POOL_SIZE,
   FIRST_HALF_COUNT,
   getPromptPool,
   pickPrompts,
@@ -72,22 +71,14 @@ describe('Prompt pools, difficulties, ruby & adaptive picker', () => {
     }
   });
 
-  it('pickRacePrompts deals easy-only initial prompts and disjoint adaptive pools', () => {
+  it('pickRacePrompts deals the shared easy opening and one medium prompt', () => {
     for (const mode of ['ja', 'en', 'code'] as const) {
-      const { firstHalf, secondHalfPools } = pickRacePrompts(mode);
-      expect(firstHalf).toHaveLength(FIRST_HALF_COUNT);
-      for (const item of firstHalf) {
-        expect(item.difficulty).toBe('easy');
-      }
-
-      const firstIds = new Set(firstHalf.map((p) => p.id));
-      for (const tier of ['easy', 'medium', 'hard'] as const) {
-        expect(secondHalfPools[tier]).toHaveLength(ADAPTIVE_POOL_SIZE);
-        for (const item of secondHalfPools[tier]) {
-          expect(item.difficulty).toBe(tier);
-          expect(firstIds.has(item.id)).toBe(false);
-        }
-      }
+      const prompts = pickRacePrompts(mode);
+      expect(new Set(prompts.map((p) => p.id)).size).toBe(FIRST_HALF_COUNT + 1);
+      expect(prompts.map((p) => p.difficulty)).toEqual([
+        ...Array(FIRST_HALF_COUNT).fill('easy'),
+        'medium'
+      ]);
     }
   });
 
