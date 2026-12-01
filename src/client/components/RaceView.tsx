@@ -298,7 +298,6 @@ export function RaceView({
     [room.players]
   );
 
-  const myRank = room.players.find((p) => p.id === playerId)?.rank;
   const countdown = room.countdownSeconds ?? 3;
 
   const typedClass = 'text-[var(--text-dim)] opacity-60';
@@ -331,11 +330,6 @@ export function RaceView({
             <span className="countdown-pop font-display -rotate-3 text-[64px] text-[var(--text)] sm:text-[88px]">
               ゴール！
             </span>
-            {myRank != null && (
-              <span className="pop-in keycap !h-16 px-5 text-[28px]" style={tint('var(--yellow)')}>
-                {myRank}位
-              </span>
-            )}
           </div>
         ) : currentPrompt ? (
           <div className="flex min-h-[330px] flex-col">
