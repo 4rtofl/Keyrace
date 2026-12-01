@@ -92,4 +92,5 @@ export type ServerMessage =
   | { type: 'countdown_tick'; seconds: number; room: RoomSnapshot }
   | { type: 'race_started'; room: RoomSnapshot }
   | { type: 'race_finished'; room: RoomSnapshot }
+  | { type: 'left_room' }
   | { type: 'error'; code: string; message: string };

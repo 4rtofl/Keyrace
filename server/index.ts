@@ -208,6 +208,7 @@ wss.on('connection', (rawWs: WebSocket, req) => {
         break;
       case 'leave_room':
         roomManager.leaveRoom(ws.playerId);
+        sendJson(ws, { type: 'left_room' });
         break;
     }
   });

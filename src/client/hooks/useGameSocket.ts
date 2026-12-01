@@ -17,6 +17,7 @@ export function useGameSocket() {
   const reconnectTimerRef = useRef<number | null>(null);
   const backoffRef = useRef(500);
   const inRoomRef = useRef(false);
+  const leavingRef = useRef(false);
   const disposedRef = useRef(false);
 
   const connect = useCallback(() => {
@@ -30,6 +31,8 @@ export function useGameSocket() {
 
     ws.onopen = () => {
       backoffRef.current = 500;
+      // A reply lost with the old connection will never arrive.
+      leavingRef.current = false;
       setConnectionState('open');
     };
 
@@ -49,8 +52,13 @@ export function useGameSocket() {
         case 'countdown_tick':
         case 'race_started':
         case 'race_finished':
+          // Sent before the server handled our leave; showing it would put us back in.
+          if (leavingRef.current) break;
           inRoomRef.current = true;
           setRoom(msg.room);
+          break;
+        case 'left_room':
+          leavingRef.current = false;
           break;
         case 'error':
           setError({ code: msg.code, message: msg.message });
@@ -137,6 +145,7 @@ export function useGameSocket() {
   const rematch = useCallback(() => send({ type: 'rematch' }), [send]);
   const leaveRoom = useCallback(() => {
     send({ type: 'leave_room' });
+    leavingRef.current = true;
     inRoomRef.current = false;
     setRoom(null);
   }, [send]);
