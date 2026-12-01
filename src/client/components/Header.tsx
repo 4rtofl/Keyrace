@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, LogOut, Moon, Sun } from 'lucide-react';
-import { FONT_OPTIONS, type FontId, type UserPreferences } from '../hooks/usePreferences.ts';
+import { Check, Copy, LogOut, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import {
+  FONT_OPTIONS,
+  type FontId,
+  type SoundChannel,
+  type SoundSetting,
+  type UserPreferences
+} from '../hooks/usePreferences.ts';
 import type { RoomSnapshot } from '../../shared/types.ts';
 import { Logo, tint } from './ui.tsx';
+
+const SOUND_CHANNELS: Array<{ id: SoundChannel; label: string }> = [
+  { id: 'bgm', label: 'BGM' },
+  { id: 'sfx', label: '効果音' }
+];
 
 interface HeaderProps {
   room: RoomSnapshot | null;
@@ -10,6 +21,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onChangeFont: (fontId: FontId) => void;
   onToggleHighlight: () => void;
+  onChangeSound: (channel: SoundChannel, patch: Partial<SoundSetting>) => void;
   onLeaveRoom: () => void;
 }
 
@@ -19,6 +31,7 @@ export function Header({
   onToggleTheme,
   onChangeFont,
   onToggleHighlight,
+  onChangeSound,
   onLeaveRoom
 }: HeaderProps) {
   const [copied, setCopied] = useState(false);
@@ -60,7 +73,7 @@ export function Header({
 
   return (
     <>
-      <header className="mx-auto flex h-20 max-w-[1120px] items-center justify-between gap-2 px-4 sm:px-6">
+      <header className="mx-auto flex min-h-20 max-w-[1120px] items-center justify-between gap-2 px-4 py-2 sm:px-6">
         <div>
           {/* The landing page shows the large logo instead. */}
           {room && (
@@ -75,7 +88,7 @@ export function Header({
           )}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onToggleHighlight}
@@ -139,6 +152,80 @@ export function Header({
                 );
               })}
             </div>
+          </div>
+
+          <button
+            type="button"
+            popoverTarget="sound-settings"
+            // Like the highlight button, the sound controls must not keep focus mid-race.
+            onMouseDown={(e) => e.preventDefault()}
+            className="btn !min-h-11 w-11 !px-0"
+            aria-label="音の設定"
+            title="音"
+          >
+            {prefs.bgm.on || prefs.sfx.on ? (
+              <Volume2 className="h-5 w-5" strokeWidth={2.5} />
+            ) : (
+              <VolumeX className="h-5 w-5" strokeWidth={2.5} />
+            )}
+          </button>
+
+          <div
+            id="sound-settings"
+            popover="auto"
+            aria-label="音の設定"
+            className="panel popup pop-in w-[min(420px,calc(100%-32px))] p-6"
+          >
+            <div className="space-y-4">
+              {SOUND_CHANNELS.map(({ id, label }) => {
+                const { on, volume } = prefs[id];
+                return (
+                  <div key={id} className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => onChangeSound(id, { on: !on })}
+                      aria-pressed={on}
+                      className="btn w-32 shrink-0 !px-3"
+                      style={tint(on ? 'var(--yellow)' : 'var(--well)')}
+                    >
+                      <span className={`flex items-center gap-2 ${on ? '' : 'text-[var(--text-dim)]'}`}>
+                        {on ? (
+                          <Volume2 className="h-5 w-5" strokeWidth={2.5} />
+                        ) : (
+                          <VolumeX className="h-5 w-5" strokeWidth={2.5} />
+                        )}
+                        {label}
+                      </span>
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={volume}
+                      onChange={(e) => onChangeSound(id, { volume: Number(e.target.value) })}
+                      // preventDefault on mousedown would stop dragging, so let go afterwards.
+                      onPointerUp={(e) => e.currentTarget.blur()}
+                      aria-label={`${label}の音量`}
+                      className={`h-11 min-w-0 flex-1 cursor-pointer accent-[var(--pink)] ${
+                        on ? '' : 'opacity-40'
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              popoverTarget="sound-settings"
+              popoverTargetAction="hide"
+              onMouseDown={(e) => e.preventDefault()}
+              className="btn mt-6 w-full"
+              style={tint('var(--yellow)')}
+            >
+              OK
+            </button>
           </div>
 
           <button

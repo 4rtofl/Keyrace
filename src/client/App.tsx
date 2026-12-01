@@ -5,6 +5,7 @@ import { LandingView } from './components/LandingView.tsx';
 import { LobbyView } from './components/LobbyView.tsx';
 import { RaceView } from './components/RaceView.tsx';
 import { ResultView } from './components/ResultView.tsx';
+import { playSfx, setSoundLevels, setTrack } from './audio.ts';
 import { useGameSocket } from './hooks/useGameSocket.ts';
 import { usePreferences } from './hooks/usePreferences.ts';
 
@@ -28,13 +29,27 @@ export function App() {
     sendProgress
   } = useGameSocket();
 
-  const { prefs, toggleTheme, setFontId, toggleHighlightNextKey } = usePreferences();
+  const { prefs, toggleTheme, setFontId, toggleHighlightNextKey, setSound } = usePreferences();
   const wasInRoomRef = useRef(false);
 
   const initialRoomCode = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     return (params.get('room') ?? '').toUpperCase().slice(0, 4);
   }, []);
+
+  useEffect(() => setSoundLevels(prefs.bgm, prefs.sfx), [prefs.bgm, prefs.sfx]);
+
+  // Sounds here follow only the room's phase: nothing may hint at how the others are doing.
+  const phase = room?.phase;
+  const countdownSeconds = room?.countdownSeconds;
+  useEffect(() => {
+    setTrack(phase === 'countdown' || phase === 'racing' ? 'race' : 'menu');
+  }, [phase]);
+  useEffect(() => {
+    if (phase === 'countdown') playSfx('countdown');
+    else if (phase === 'racing') playSfx('start');
+    else if (phase === 'finished') playSfx('result');
+  }, [phase, countdownSeconds]);
 
   // Warn before closing or navigating away from the browser tab while in a room
   useEffect(() => {
@@ -69,6 +84,7 @@ export function App() {
         onToggleTheme={toggleTheme}
         onChangeFont={setFontId}
         onToggleHighlight={toggleHighlightNextKey}
+        onChangeSound={setSound}
         onLeaveRoom={leaveRoom}
       />
 

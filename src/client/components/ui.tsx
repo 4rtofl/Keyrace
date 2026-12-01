@@ -219,7 +219,7 @@ export function About() {
           </div>
           <div>
             <dt className="font-display mb-1 text-[16px]">このブラウザに残る</dt>
-            <dd>ニックネームと表示の設定</dd>
+            <dd>ニックネームと、表示と音の設定</dd>
           </div>
           <div>
             <dt className="font-display mb-1 text-[16px]">外部への通信</dt>

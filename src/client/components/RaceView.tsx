@@ -3,6 +3,7 @@ import { RomajiEngine } from '../../shared/romaji.ts';
 import { Flag, WifiOff } from 'lucide-react';
 import type { PromptItem, RoomSnapshot } from '../../shared/types.ts';
 import { Avatar, seatColor, tint } from './ui.tsx';
+import { playSfx } from '../audio.ts';
 
 interface RaceViewProps {
   room: RoomSnapshot;
@@ -198,6 +199,7 @@ export function RaceView({
         const nextCorrect = correctCharsRef.current + 1;
         correctCharsRef.current = nextCorrect;
         setCorrectChars(nextCorrect);
+        playSfx(promptDone && idx + 1 >= totalPrompts ? 'finish' : 'type');
 
         if (promptDone) {
           const nextIdx = idx + 1;
@@ -242,6 +244,7 @@ export function RaceView({
         const nextMistakes = mistakesRef.current + 1;
         mistakesRef.current = nextMistakes;
         setMistakes(nextMistakes);
+        playSfx('miss');
         setFlashError(true);
         window.setTimeout(() => setFlashError(false), 160);
 
