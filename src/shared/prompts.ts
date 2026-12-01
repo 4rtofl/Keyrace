@@ -223,7 +223,22 @@ const EN_PROMPTS: PromptItem[] = [
   { id: 'en-h32', difficulty: 'hard', display: 'endurance athletes conserve glycogen reserves early so they can accelerate decisively during the final kilometer', target: 'endurance athletes conserve glycogen reserves early so they can accelerate decisively during the final kilometer' },
   { id: 'en-h33', difficulty: 'hard', display: 'acoustic engineers measure reverberation decay across octave bands before placing broadband absorption panels', target: 'acoustic engineers measure reverberation decay across octave bands before placing broadband absorption panels' },
   { id: 'en-h34', difficulty: 'hard', display: 'atomic file writes via temporary rename prevent corrupted JSON state even during sudden container restarts', target: 'atomic file writes via temporary rename prevent corrupted JSON state even during sudden container restarts' },
-  { id: 'en-h35', difficulty: 'hard', display: 'unpredictable shifts in sentence cadence challenge rhythm recovery and reward disciplined touch-typing habits', target: 'unpredictable shifts in sentence cadence challenge rhythm recovery and reward disciplined touch-typing habits' }
+  { id: 'en-h35', difficulty: 'hard', display: 'unpredictable shifts in sentence cadence challenge rhythm recovery and reward disciplined touch-typing habits', target: 'unpredictable shifts in sentence cadence challenge rhythm recovery and reward disciplined touch-typing habits' },
+  { id: 'en-h36', difficulty: 'hard', display: 'before kneading the dough, dust the marble slab lightly with coarse rye flour', target: 'before kneading the dough, dust the marble slab lightly with coarse rye flour' },
+  { id: 'en-h37', difficulty: 'hard', display: 'steeping loose-leaf tea briefly brings out a crisp, floral finish', target: 'steeping loose-leaf tea briefly brings out a crisp, floral finish' },
+  { id: 'en-h38', difficulty: 'hard', display: 'when sudden gusts rattle the balcony shutters, everyone rushes to gather dry laundry', target: 'when sudden gusts rattle the balcony shutters, everyone rushes to gather dry laundry' },
+  { id: 'en-h39', difficulty: 'hard', display: 'tighten the brass hinge screws whenever the pantry door starts sagging', target: 'tighten the brass hinge screws whenever the pantry door starts sagging' },
+  { id: 'en-h40', difficulty: 'hard', display: 'a slightly out-of-tune upright piano gives the corner bistro a nostalgic charm', target: 'a slightly out-of-tune upright piano gives the corner bistro a nostalgic charm' },
+  { id: 'en-h41', difficulty: 'hard', display: 'quick charcoal studies capture fleeting shadows before dusk settles', target: 'quick charcoal studies capture fleeting shadows before dusk settles' },
+  { id: 'en-h42', difficulty: 'hard', display: 'tracking daily household expenses often uncovers habits that quietly drain savings', target: 'tracking daily household expenses often uncovers habits that quietly drain savings' },
+  { id: 'en-h43', difficulty: 'hard', display: 'a careful tailor reinforced the frayed wool cuff with sturdy linen thread', target: 'a careful tailor reinforced the frayed wool cuff with sturdy linen thread' },
+  { id: 'en-h44', difficulty: 'hard', display: 'early-morning commuters watch the harbor ferry glide smoothly through pale mist', target: 'early-morning commuters watch the harbor ferry glide smoothly through pale mist' },
+  { id: 'en-h45', difficulty: 'hard', display: 'pruning overgrown lavender bushes encourages fuller blossoms next season', target: 'pruning overgrown lavender bushes encourages fuller blossoms next season' },
+  { id: 'en-h46', difficulty: 'hard', display: 'dusty secondhand bookshops hide forgotten essays, faded postcards, and margin notes', target: 'dusty secondhand bookshops hide forgotten essays, faded postcards, and margin notes' },
+  { id: 'en-h47', difficulty: 'hard', display: 'circulate a concise summary after the meeting so minor doubts do not linger', target: 'circulate a concise summary after the meeting so minor doubts do not linger' },
+  { id: 'en-h48', difficulty: 'hard', display: 'a tall heron stands motionless beside the shallow creek, waiting for minnows', target: 'a tall heron stands motionless beside the shallow creek, waiting for minnows' },
+  { id: 'en-h49', difficulty: 'hard', display: 'open-air stalls display bright tulips, potted basil, and wildflower honey', target: 'open-air stalls display bright tulips, potted basil, and wildflower honey' },
+  { id: 'en-h50', difficulty: 'hard', display: 'seasoned cyclists shift into a lower gear well ahead of long, steep gravel climbs', target: 'seasoned cyclists shift into a lower gear well ahead of long, steep gravel climbs' },
 ];
 
 const CODE_PROMPTS: PromptItem[] = [
