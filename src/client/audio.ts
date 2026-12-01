@@ -156,6 +156,8 @@ function unlock() {
 // pointerup, not pointerdown: a touch only counts as a user gesture once it lifts.
 window.addEventListener('pointerup', unlock, true);
 window.addEventListener('keydown', unlock, true);
+// A browser that already allows this site to play starts without waiting for either.
+unlock();
 
 export function setSoundLevels(bgm: SoundSetting, sfx: SoundSetting) {
   levels = {
@@ -172,6 +174,7 @@ export function setTrack(next: Track | null) {
 }
 
 export function playSfx(name: Sfx) {
-  if (!ctx) return;
+  // Notes scheduled while the context is suspended would all sound at once on resume.
+  if (ctx?.state !== 'running') return;
   for (const note of SFX[name]) play(ctx, sfxBus, note, ctx.currentTime);
 }

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header } from './components/Header.tsx';
 import { LandingView } from './components/LandingView.tsx';
 import { LobbyView } from './components/LobbyView.tsx';
 import { RaceView } from './components/RaceView.tsx';
 import { ResultView } from './components/ResultView.tsx';
+import { StartScreen } from './components/StartScreen.tsx';
 import { playSfx, setSoundLevels, setTrack } from './audio.ts';
 import { useGameSocket } from './hooks/useGameSocket.ts';
 import { usePreferences } from './hooks/usePreferences.ts';
@@ -31,6 +32,8 @@ export function App() {
 
   const { prefs, toggleTheme, setFontId, toggleHighlightNextKey, setSound } = usePreferences();
   const wasInRoomRef = useRef(false);
+  // Only the music needs this, so it is skipped when the music is off.
+  const [started, setStarted] = useState(() => !prefs.bgm.on);
 
   const initialRoomCode = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
@@ -76,6 +79,8 @@ export function App() {
       window.history.replaceState(null, '', '/');
     }
   }, [room]);
+
+  if (!started) return <StartScreen onStart={() => setStarted(true)} />;
 
   return (
     <div className="min-h-screen">
